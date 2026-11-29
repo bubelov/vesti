@@ -153,7 +153,12 @@ fun VestiApp(
 private fun MainScaffold(state: AppState, screen: Screen) {
     Scaffold(
         topBar = { AppTopBar(state, screen) },
-        bottomBar = { BottomBar(state, screen) },
+        // The bar switches between the root tabs; a pushed screen (an entry, a
+        // feed's settings, search) is a detour under the back arrow, and giving
+        // it the bar's height buys nothing while it competes with the content.
+        bottomBar = {
+            if (!state.canGoBack()) BottomBar(state, screen)
+        },
         floatingActionButton = {
             // Following a new feed is the Feeds screen's primary action.
             if (screen is Screen.Feeds) {
