@@ -269,6 +269,73 @@ class EmbeddedFeedTest {
     }
 
     /**
+     * An HTML page may advertise several feed documents. Atom is preferred over
+     * RSS whatever order the page lists them in, because it is the richer
+     * format; bubelov.com, for one, declares its RSS feed first. The discovered
+     * link is then fetched as the feed itself.
+     */
+    @Test
+    fun htmlPageAdvertisingBothFeedTypesSubscribesToTheAtomOne() = runBlocking {
+        val pageUrl = server.url("/").toString().toUrl()
+        val rssUrl = server.url("/index.xml").toString()
+        val atomUrl = server.url("/atom.xml").toString()
+
+        val htmlBody = """
+            <!doctype html>
+            <html>
+              <head>
+                <link rel="alternate" type="application/rss+xml" href="$rssUrl">
+                <link rel="alternate" type="application/atom+xml" href="$atomUrl">
+              </head>
+              <body></body>
+            </html>
+        """.trimIndent()
+
+        val atomBody = """
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <id>urn:feed</id>
+              <title>Atom document</title>
+              <updated>2024-01-01T00:00:00Z</updated>
+              <link href="$atomUrl" rel="self" type="application/atom+xml"/>
+              <link href="https://example.com/" rel="alternate" type="text/html"/>
+            </feed>
+        """.trimIndent()
+
+        server.enqueue(
+            MockResponse.Builder()
+                .code(200)
+                .setHeader("Content-Type", "text/html; charset=utf-8")
+                .body(htmlBody)
+                .build(),
+        )
+        server.enqueue(
+            MockResponse.Builder()
+                .code(200)
+                .setHeader("Content-Type", "application/atom+xml")
+                .body(atomBody)
+                .build(),
+        )
+
+        val api = Embedded(db = db, httpClient = httpClient)
+        val result = api.addFeed(pageUrl, null)
+
+        // The point of the test: the page, not the caller, named two feeds, and
+        // the second document the app fetched must be the Atom one.
+        val pageRequest = server.takeRequest()
+        val feedRequest = server.takeRequest()
+        assertEquals("/", pageRequest.url.encodedPath)
+        assertEquals("/atom.xml", feedRequest.url.encodedPath)
+
+        assertEquals(atomUrl, result.feed.id)
+        assertEquals("Atom document", result.feed.title)
+        assertTrue(result.entries.isEmpty())
+        assertEquals(
+            atomUrl,
+            result.feedLinks.single { it.rel is AtomLinkRel.Self }.href,
+        )
+    }
+
+    /**
      * Loads a feed fixture from the test classpath, falling back to the app
      * module's source tree for the in-repo layout (mirrors the parser's
      * `FeedTest`).
