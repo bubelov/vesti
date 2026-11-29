@@ -40,12 +40,14 @@ import org.jetbrains.compose.resources.stringResource
 import org.vestifeed.backend.backend
 import org.vestifeed.db.table.FeedTable
 import org.vestifeed.feedsettings.exportFeedSettings
+import org.vestifeed.parser.AtomLinkRel
 import org.vestifeed.ui.AppState
 import org.vestifeed.ui.icons.MaterialSymbol
 import org.vestifeed.ui.icons.MaterialSymbols
 import org.vestifeed.ui.resources.Res
 import org.vestifeed.ui.resources.delete_feed
 import org.vestifeed.ui.resources.export_settings
+import org.vestifeed.ui.resources.feed_url
 import org.vestifeed.ui.resources.follow_global
 import org.vestifeed.ui.resources.hide
 import org.vestifeed.ui.resources.open_entries_in_browser
@@ -63,6 +65,7 @@ fun FeedSettingsScreen(state: AppState, feedId: String) {
     val scope = rememberCoroutineScope()
     var feed by remember { mutableStateOf<FeedTable.Feed?>(null) }
     var title by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
     var showImages by remember { mutableStateOf<Boolean?>(null) }
     var openInBrowser by remember { mutableStateOf<Boolean?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -72,6 +75,11 @@ fun FeedSettingsScreen(state: AppState, feedId: String) {
         val loadedFeed = state.withDb { state.db.feed.selectById(feedId) }
         feed = loadedFeed
         title = loadedFeed?.title ?: ""
+        // The subscribed document's address is the feed's `self` link; a local
+        // feed is keyed by that URL, a Miniflux one by its server id.
+        url = state.withDb {
+            state.db.link.selectByFeedId(feedId).firstOrNull { it.rel == AtomLinkRel.Self }?.href
+        } ?: loadedFeed?.id ?: ""
         showImages = loadedFeed?.extShowPreviewImages
         openInBrowser = loadedFeed?.extOpenEntriesInBrowser
         loaded = true
@@ -92,6 +100,19 @@ fun FeedSettingsScreen(state: AppState, feedId: String) {
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
+            OutlinedTextField(
+                // Disabled, not read-only: the address is the feed's identity,
+                // and a read-only field renders exactly like the editable title
+                // field below it.
+                value = url,
+                onValueChange = {},
+                enabled = false,
+                label = { Text(stringResource(Res.string.feed_url)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
