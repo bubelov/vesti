@@ -72,7 +72,7 @@ class DesktopVestiPlatform : VestiPlatform {
 
     // Plays the downloaded enclosure in-process, so the shared player UI
     // (position, duration, scrubber) works as it does on Android.
-    override fun playAudio(uri: String) {
+    override fun playAudio(uri: String, title: String, subtitle: String) {
         runCatching { ensureAudioPlayer()?.play(uri) }
     }
 

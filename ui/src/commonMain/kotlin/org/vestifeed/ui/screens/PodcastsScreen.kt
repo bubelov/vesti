@@ -152,7 +152,7 @@ fun PodcastsScreen(state: AppState) {
             if (uri != null) {
                 state.withDb { state.db.link.updateEnclosureProgress(row.linkId, null, uri) }
                 rows = rows.map { if (it.linkId == row.linkId) it.copy(extCacheUri = uri) else it }
-                state.platform.playAudio(uri)
+                state.platform.playAudio(uri, row.entryTitle, row.feedTitle)
                 playingLinkId = row.linkId
                 positionMs = 0L
                 durationMs = state.platform.audioDurationMs() ?: 0L

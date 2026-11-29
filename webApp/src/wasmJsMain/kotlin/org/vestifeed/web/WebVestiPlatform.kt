@@ -27,7 +27,7 @@ class WebVestiPlatform : VestiPlatform {
         return url
     }
 
-    override fun playAudio(uri: String) {
+    override fun playAudio(uri: String, title: String, subtitle: String) {
         playAudioJs(uri)
     }
 

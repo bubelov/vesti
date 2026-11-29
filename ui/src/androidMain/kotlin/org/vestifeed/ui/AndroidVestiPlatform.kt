@@ -2,7 +2,6 @@ package org.vestifeed.ui
 
 import android.content.Context
 import android.content.Intent
-import android.media.MediaPlayer
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import java.io.File
@@ -10,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.vestifeed.ui.playback.PlaybackSession
 import org.vestifeed.ui.updates.AndroidUpdateService
 import org.vestifeed.ui.updates.UpdateService
 
@@ -46,15 +46,6 @@ class AndroidVestiPlatform(
         backgroundSyncScheduler?.invoke(enabled, intervalMillis)
     }
 
-    private var player: MediaPlayer? = null
-
-    /**
-     * Whether the player has finished preparing. Position/duration must not be
-     * queried before then: MediaPlayer treats it as an error and tears itself
-     * down.
-     */
-    private var prepared = false
-
     override fun openUrl(url: String, useBuiltInBrowser: Boolean) {
         val uri = Uri.parse(url)
         if (useBuiltInBrowser) {
@@ -88,48 +79,35 @@ class AndroidVestiPlatform(
             downloadToFile(url, File(dir, audioFileName(url)), onProgress)
         }
 
-    override fun playAudio(uri: String) {
-        stopAudio()
-        runCatching {
-            player = MediaPlayer().apply {
-                setDataSource(uri)
-                setOnPreparedListener { mp ->
-                    prepared = true
-                    mp.start()
-                }
-                setOnCompletionListener { stopAudio() }
-                setOnErrorListener { _, _, _ ->
-                    stopAudio()
-                    true
-                }
-                prepareAsync()
-            }
-        }.onFailure { stopAudio() }
+    /**
+     * Playback lives in [org.vestifeed.ui.playback.VestiPlaybackService], not in
+     * this activity: a player owned by the activity stops when the process is
+     * frozen with the screen off, which is exactly what used to happen.
+     */
+    override fun playAudio(uri: String, title: String, subtitle: String) {
+        PlaybackSession.play(context, audioUri(uri), title, subtitle)
     }
 
     override fun stopAudio() {
-        prepared = false
-        player?.runCatching {
-            if (isPlaying) stop()
-            release()
-        }
-        player = null
+        PlaybackSession.stop()
     }
 
-    override fun audioPositionMs(): Long? =
-        if (prepared) player?.let { runCatching { it.currentPosition.toLong() }.getOrNull() } else null
+    override fun audioPositionMs(): Long? = PlaybackSession.positionMs()
 
-    override fun audioDurationMs(): Long? =
-        if (prepared) {
-            player?.let { runCatching { it.duration.toLong().takeIf { duration -> duration > 0 } }.getOrNull() }
-        } else {
-            null
-        }
+    override fun audioDurationMs(): Long? = PlaybackSession.durationMs()
 
     override fun seekAudio(positionMs: Long) {
-        if (prepared) player?.runCatching { seekTo(positionMs.toInt()) }
+        PlaybackSession.seek(positionMs)
     }
 }
+
+/**
+ * [cacheAudio] hands back a file path, which MediaPlayer used to accept; a
+ * MediaItem needs a URI. A path is turned into a `file://` one, anything with a
+ * scheme (a streamed enclosure) is used as-is.
+ */
+private fun audioUri(uri: String): Uri =
+    if (uri.contains("://")) Uri.parse(uri) else Uri.fromFile(File(uri))
 
 /** A stable cache file name for [url], keeping the audio extension. */
 private fun audioFileName(url: String): String {

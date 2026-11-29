@@ -54,6 +54,10 @@ work = "2.11.2"
 # Enables embedded browser
 # https://developer.android.com/jetpack/androidx/releases/browser
 browser = "1.10.0"
+# Android background audio: ExoPlayer behind a MediaSessionService, so playback
+# survives the screen turning off and gets notification/lockscreen controls.
+# https://developer.android.com/jetpack/androidx/releases/media3
+media3 = "1.11.1"
 # Modern HTTP client, used only by the MockWebServer test dependency now.
 # https://github.com/square/okhttp/blob/master/CHANGELOG.md
 okhttp = "5.5.0"
@@ -106,6 +110,8 @@ androidx-activity = { group = "androidx.activity", name = "activity-ktx", versio
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidx-activity" }
 androidx-work = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 
 # Networking (test-only now)
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3-junit4", version.ref = "okhttp" }

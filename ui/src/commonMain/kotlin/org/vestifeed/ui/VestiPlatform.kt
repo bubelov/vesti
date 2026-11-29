@@ -74,9 +74,11 @@ interface VestiPlatform {
     suspend fun cacheAudio(url: String, onProgress: (Double?) -> Unit): String?
 
     /**
-     * Plays [uri] (from [cacheAudio]) with the host's built-in player.
+     * Plays [uri] (from [cacheAudio]) with the host's built-in player. [title]
+     * and [subtitle] are shown wherever the host has somewhere to show them —
+     * on Android, the media notification and the lock screen.
      */
-    fun playAudio(uri: String)
+    fun playAudio(uri: String, title: String, subtitle: String)
 
     /**
      * Whether the host can hand an audio enclosure to the platform's default

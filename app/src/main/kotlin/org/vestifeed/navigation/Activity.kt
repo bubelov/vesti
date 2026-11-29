@@ -1,5 +1,7 @@
 package org.vestifeed.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +16,7 @@ class Activity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        requestNotificationPermission()
 
         val app = application as App
 
@@ -37,5 +40,23 @@ class Activity : ComponentActivity() {
                 userAgent = app.userAgent
             }
         )
+    }
+
+    /**
+     * The media notification is what carries the podcast's lock-screen and
+     * notification controls, and on Android 13+ it only appears once the user
+     * allows notifications. Asked at startup rather than at the first play, so
+     * a podcast that starts on the lock screen is not silent about itself.
+     */
+    private fun requestNotificationPermission() {
+        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), RequestNotifications)
+        }
+    }
+
+    private companion object {
+        const val RequestNotifications = 1
     }
 }

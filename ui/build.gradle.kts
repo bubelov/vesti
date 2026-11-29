@@ -57,6 +57,11 @@ kotlin {
 
         androidMain.dependencies {
             implementation(libs.androidx.browser)
+            // Podcast playback outside the activity: ExoPlayer owns the audio and
+            // MediaSessionService keeps the process foreground with the screen
+            // off.
+            implementation(libs.androidx.media3.exoplayer)
+            implementation(libs.androidx.media3.session)
         }
 
         jvmTest.dependencies {

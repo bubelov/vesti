@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Podcast playback runs in a foreground service so it survives the screen
+         turning off; the wake lock is held by ExoPlayer only while playing. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The nightly self-updates by handing a downloaded APK to the system
          installer; the user must still grant "install unknown apps" for it. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -54,6 +59,18 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Podcast playback outlives the activity: the player lives in this
+             foreground service (type mediaPlayback), which is what keeps the
+             process awake and unfrozen once the screen turns off. -->
+        <service
+            android:name="org.vestifeed.ui.playback.VestiPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <!-- Serves the downloaded update APK to the system installer as a
              content:// URI (a file:// URI would be rejected on modern Android).
