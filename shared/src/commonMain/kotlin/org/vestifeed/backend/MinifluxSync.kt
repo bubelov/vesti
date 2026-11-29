@@ -1,6 +1,7 @@
 package org.vestifeed.backend
 
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.sync.withLock
@@ -233,58 +234,80 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
 
     private suspend fun syncEntries(initial: Boolean) {
         if (initial) {
-            val startedAt = Clock.System.now().toString()
+            val startedAt = wholeSecond(Clock.System.now()).toString()
             syncStarredEntries()
             syncUnreadEntries()
             db.conf.update { it.copy(minifluxIncrementalSyncTimestamp = startedAt) }
         } else {
             pushPendingChanges()
+            syncChangedEntries()
+        }
+    }
 
-            var changedAfter = db.conf.select().minifluxIncrementalSyncTimestamp?.toInstant()
-                ?: Clock.System.now()
-            val baseBatchSize = 100L
-            var batchSize = baseBatchSize
-            while (true) {
-                val currentBatch = api.getEntriesChangedAfter(changedAfter, batchSize)
-                if (currentBatch.isEmpty()) {
-                    break
+    /**
+     * Pulls the entries whose `changed_at` is after the stored cursor.
+     *
+     * `changed_after` is second-granular on the wire: Miniflux compares
+     * `changed_at > time.Unix(seconds, 0)`, so an instant cursor cannot say
+     * "this second is done" — every entry sharing its second comes back
+     * anyway. The cursor is therefore kept at a whole second, and a pull
+     * re-reads the entries that share it; the writes are idempotent, so the
+     * only cost is rewriting that one second. Advancing the cursor to the exact
+     * `changed_at` instead made the rows of the cursor's second look older than
+     * the cursor and drop out: a feed imported by Miniflux inserts hundreds of
+     * rows per second, which is how a 368-entry feed could show up with 300.
+     *
+     * A second can also hold more rows than one page can carry. The cursor
+     * cannot page within it, so a full page that stays inside the cursor's
+     * second is walked with `offset`.
+     */
+    private suspend fun syncChangedEntries() {
+        val stored = db.conf.select().minifluxIncrementalSyncTimestamp
+        var changedAfter = wholeSecond(stored?.toInstant() ?: Clock.System.now())
+        var offset = 0L
+        while (true) {
+            val currentBatch = api.getEntriesChangedAfter(
+                changedAfter = changedAfter,
+                limit = MinifluxApi.MAX_PAGE_SIZE,
+                offset = offset,
+            )
+            if (currentBatch.isEmpty()) {
+                break
+            }
+            val rows = currentBatch.map(MinifluxMapping::toEntry)
+            val newChangedAfter = wholeSecond(rows.maxOf { it.first.updated })
+            val movedOn = newChangedAfter > changedAfter
+            db.transaction {
+                rows.forEach {
+                    db.entry.insertOrReplace(listOf(it.first))
+                    db.link.reconcileForEntry(it.first.id, it.second)
                 }
-                val rows = currentBatch.map(MinifluxMapping::toEntry)
-                val newChangedAfter = rows.maxOf { it.first.updated }
-                if (newChangedAfter.epochSeconds == changedAfter.epochSeconds) {
-                    // Every returned entry's `changed_at` falls inside the same
-                    // second as the cursor. Miniflux's `changed_after` is
-                    // second-precision, so epochSeconds can't distinguish
-                    // them and we'd loop forever. Grow the batch so a single
-                    // request pulls past the end of that second; the cursor
-                    // advances on the next pass when `newChangedAfter` lands in
-                    // a later second.
-                    if (currentBatch.size < batchSize) {
-                        // Server has nothing more at or after the cursor.
-                        break
-                    }
-                    batchSize += baseBatchSize
-                    continue
-                }
-                db.transaction {
-                    rows.forEach {
-                        db.entry.insertOrReplace(listOf(it.first))
-                        db.link.reconcileForEntry(it.first.id, it.second)
-                    }
+                if (movedOn) {
                     db.conf.update {
-                        it.copy(
-                            minifluxIncrementalSyncTimestamp = newChangedAfter.toString(),
-                        )
+                        it.copy(minifluxIncrementalSyncTimestamp = newChangedAfter.toString())
                     }
-                    changedAfter = newChangedAfter
                 }
-                if (currentBatch.size < batchSize) {
-                    break
-                }
-                batchSize = baseBatchSize
+            }
+            if (currentBatch.size < MinifluxApi.MAX_PAGE_SIZE.toInt()) {
+                // The server returned everything it has after the cursor.
+                break
+            }
+            if (movedOn) {
+                // A row in a later second proves the window up to it was
+                // walked, so the cursor can move on. The `offset` belonged to
+                // the old window; the next request starts that second over,
+                // which is what keeps a row inserted there meanwhile visible.
+                changedAfter = newChangedAfter
+                offset = 0
+            } else {
+                offset += currentBatch.size
             }
         }
     }
+
+    /** Drops the sub-second part: `changed_after` only carries seconds. */
+    private fun wholeSecond(instant: Instant): Instant =
+        Instant.fromEpochSeconds(instant.epochSeconds)
 
     private suspend fun syncUnreadEntries() {
         val freshEntries = api.getUnreadEntries().map(MinifluxMapping::toEntry)

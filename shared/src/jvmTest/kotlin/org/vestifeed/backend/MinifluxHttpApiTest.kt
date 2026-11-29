@@ -205,6 +205,7 @@ class MinifluxHttpApiTest {
         val entries = api().getEntriesChangedAfter(
             changedAfter = Instant.parse("2024-01-01T00:00:00Z"),
             limit = 100,
+            offset = 0L,
         )
 
         assertEquals(
@@ -224,6 +225,7 @@ class MinifluxHttpApiTest {
         api().getEntriesChangedAfter(
             changedAfter = Instant.parse("2024-01-01T00:00:00Z"),
             limit = 100,
+            offset = 200,
         )
 
         val target = server.takeRequest().target
@@ -231,6 +233,7 @@ class MinifluxHttpApiTest {
         assertTrue("got: $target", target.contains("order=changed_at"))
         assertTrue("got: $target", target.contains("direction=asc"))
         assertTrue("got: $target", target.contains("limit=100"))
+        assertTrue("got: $target", target.contains("offset=200"))
     }
 
     @Test

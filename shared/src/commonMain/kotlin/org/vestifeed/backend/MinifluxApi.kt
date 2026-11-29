@@ -72,13 +72,24 @@ interface MinifluxApi {
 
     /**
      * Entries whose `changed_at` is after [changedAfter], oldest change first,
-     * at most [limit] of them. This is the incremental sync's cursor: the
-     * server returns every status, including `removed`, so callers must map the
-     * status rather than assume the rows are unread.
+     * at most [limit] of them, starting [offset] rows into that change window.
+     * This is the incremental sync's cursor: the server returns every status,
+     * including `removed`, so callers must map the status rather than assume
+     * the rows are unread.
+     *
+     * [changedAfter] only carries whole seconds: the server filters on
+     * `changed_at > time.Unix(epochSeconds, 0)`, so every entry that shares the
+     * cursor's second is returned even when the cursor names a later instant
+     * within it. [offset] is what pages through such a second, whose rows the
+     * cursor itself cannot step over.
      *
      * <https://miniflux.app/docs/api.html#endpoint-get-entries>
      */
-    suspend fun getEntriesChangedAfter(changedAfter: Instant, limit: Long): List<MinifluxEntry>
+    suspend fun getEntriesChangedAfter(
+        changedAfter: Instant,
+        limit: Long,
+        offset: Long = 0L,
+    ): List<MinifluxEntry>
 
     /**
      * Every entry ID the server currently has, or null when the server predates

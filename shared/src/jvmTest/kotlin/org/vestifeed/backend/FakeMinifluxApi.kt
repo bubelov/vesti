@@ -26,6 +26,7 @@ internal open class FakeMinifluxApi : MinifluxApi {
     override suspend fun getEntriesChangedAfter(
         changedAfter: Instant,
         limit: Long,
+        offset: Long,
     ): List<MinifluxEntry> = notStubbed("getEntriesChangedAfter")
 
     override suspend fun getEntryIds(): Set<Long>? = notStubbed("getEntryIds")

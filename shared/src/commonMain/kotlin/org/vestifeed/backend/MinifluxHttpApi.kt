@@ -161,12 +161,14 @@ class MinifluxHttpApi(
     override suspend fun getEntriesChangedAfter(
         changedAfter: Instant,
         limit: Long,
+        offset: Long,
     ): List<MinifluxEntry> {
         // https://miniflux.app/docs/api.html#endpoint-get-entries
         val url = URLBuilder(baseUrl).apply {
             appendPathSegments("entries")
             parameters.append("changed_after", changedAfter.epochSeconds.toString())
             parameters.append("limit", limit.toString())
+            parameters.append("offset", offset.toString())
             // The API defaults to the user's preferred sort order (e.g.
             // `published_at desc`), which means `changed_after` pagination skips
             // entries whose `published_at` is older even though their

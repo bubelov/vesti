@@ -1,5 +1,7 @@
 package org.vestifeed.backend
 
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -190,6 +192,7 @@ class MinifluxTest {
             override suspend fun getEntriesChangedAfter(
                 changedAfter: Instant,
                 limit: Long,
+                offset: Long,
             ) = listOf(
                 minifluxEntry(
                     id = 42,
@@ -249,6 +252,7 @@ class MinifluxTest {
             override suspend fun getEntriesChangedAfter(
                 changedAfter: Instant,
                 limit: Long,
+                offset: Long,
             ) = listOf(currentEntry)
         }
 
@@ -269,6 +273,81 @@ class MinifluxTest {
             setOf("https://example.com/article", "https://example.com/new.mp3"),
             db.link.selectByEntryId("42").map { it.href }.toSet(),
         )
+    }
+
+    /**
+     * Miniflux answers `changed_after` with `changed_at > time.Unix(seconds, 0)`,
+     * so an entry that shares the cursor's second is returned no matter where
+     * inside that second the cursor points. The pull must therefore keep those
+     * rows instead of deciding they are older than the cursor and dropping
+     * them: importing a feed writes its entries back to back, so the tail of
+     * the import shares the second the cursor lands in.
+     *
+     * The shape below is the reported one: a 368-entry feed whose last 70 rows
+     * were written in the second that the first 298 rows ended in, which used
+     * to leave the feed with 300 entries.
+     */
+    @Test
+    fun syncIncrementalKeepsTheTailThatSharesTheCursorsSecond() = runBlocking {
+        db.conf.insert(
+            ConfTable.defaultConf().copy(
+                backend = ConfTable.Backend.Miniflux,
+                minifluxUrl = "http://localhost",
+                minifluxToken = "token",
+                minifluxIncrementalSyncTimestamp = "2024-01-01T00:00:00Z",
+            ),
+        )
+
+        val importStart = Instant.parse("2024-01-02T00:00:00Z")
+        val entries = (0 until 368).map { index ->
+            val changedAt = if (index < 298) {
+                importStart + (index * 3 + 1).milliseconds
+            } else {
+                // The import crossed into the next second after row 298.
+                importStart + 1.seconds + ((index - 298) * 3).milliseconds
+            }
+            minifluxEntry(id = index + 1L, changedAt = changedAt)
+        }
+        val api = ChangedEntriesApi(entries)
+
+        Miniflux(api, db).sync(initial = false)
+
+        assertEquals(368L, db.entry.selectCount())
+        assertEquals(
+            368,
+            entries.count { db.entry.selectById(it.id.toString()) != null },
+        )
+        // The cursor is a whole second: `changed_after` cannot carry more.
+        assertEquals("2024-01-02T00:00:01Z", db.conf.select().minifluxIncrementalSyncTimestamp)
+
+        // The next pull re-reads that second and must not lose anything.
+        Miniflux(api, db).sync(initial = false)
+        assertEquals(368L, db.entry.selectCount())
+    }
+
+    /**
+     * A second can hold more rows than one page carries. The cursor cannot page
+     * inside a second, so the pull walks it with `offset` instead of asking for
+     * a page larger than the API's 1000-row ceiling.
+     */
+    @Test
+    fun syncIncrementalPagesThroughASecondBiggerThanOnePage() = runBlocking {
+        db.conf.insert(
+            ConfTable.defaultConf().copy(
+                backend = ConfTable.Backend.Miniflux,
+                minifluxUrl = "http://localhost",
+                minifluxToken = "token",
+                minifluxIncrementalSyncTimestamp = "2024-01-01T00:00:00Z",
+            ),
+        )
+
+        val changedAt = Instant.parse("2024-01-02T00:00:00Z") + 500.milliseconds
+        val entries = (1L..1_200L).map { id -> minifluxEntry(id = id, changedAt = changedAt) }
+        val api = ChangedEntriesApi(entries)
+
+        Miniflux(api, db).sync(initial = false)
+
+        assertEquals(1_200L, db.entry.selectCount())
     }
 
     /**
@@ -367,6 +446,35 @@ class MinifluxTest {
             result.feedLinks.map { it.href },
         )
         assertTrue("addFeed does not persist; the caller does", db.feed.selectAll().isEmpty())
+    }
+}
+
+/**
+ * A fake `/v1/entries` change log that answers the way Miniflux does:
+ * `changed_after` keeps the rows whose `changed_at` is after the cursor's whole
+ * second, `offset` pages that window, and a page larger than
+ * [MinifluxApi.MAX_PAGE_SIZE] is rejected (the real server answers HTTP 400).
+ */
+private class ChangedEntriesApi(private val entries: List<MinifluxEntry>) : FakeMinifluxApi() {
+
+    override suspend fun getFeeds() = emptyList<MinifluxFeed>()
+
+    override suspend fun getCategories() = emptyList<MinifluxCategory>()
+
+    override suspend fun getEntriesChangedAfter(
+        changedAfter: Instant,
+        limit: Long,
+        offset: Long,
+    ): List<MinifluxEntry> {
+        require(limit <= MinifluxApi.MAX_PAGE_SIZE) { "limit $limit exceeds the API ceiling" }
+        // Miniflux compares against `time.Unix(epochSeconds, 0)`, so the whole
+        // second is the resolution of the filter, not of the stored instants.
+        val after = Instant.fromEpochSeconds(changedAfter.epochSeconds)
+        return entries
+            .filter { it.changedAt > after }
+            .sortedBy { it.changedAt }
+            .drop(offset.toInt())
+            .take(limit.toInt())
     }
 }
 
