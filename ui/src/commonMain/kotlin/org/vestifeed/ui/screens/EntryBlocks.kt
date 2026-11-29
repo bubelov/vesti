@@ -6,15 +6,34 @@ package org.vestifeed.ui.screens
  * `<figcaption>` as a caption), instead of flattening everything to text.
  */
 internal sealed interface EntryBlock {
-    /**
-     * A run of prose; may contain several paragraphs separated by blank lines.
-     * [links] are the clickable spans of [text] (half-open `[start, end)`
-     * ranges, in document order) with the raw `href` their anchor declared.
-     */
+    /** A block the reader renders as selectable, searchable prose. */
+    sealed interface Prose : EntryBlock {
+        /**
+         * The block's plain text. For an HTML paragraph it may hold several
+         * paragraphs separated by blank lines. [links] are the clickable spans
+         * of [text] (half-open `[start, end)` ranges, in document order) with
+         * the raw `href` their anchor declared.
+         */
+        val text: String
+        val links: List<LinkSpan>
+    }
+
+    /** A run of body prose. */
     data class Paragraph(
-        val text: String,
-        val links: List<LinkSpan> = emptyList(),
-    ) : EntryBlock
+        override val text: String,
+        override val links: List<LinkSpan> = emptyList(),
+    ) : Prose
+
+    /**
+     * A section heading, kept apart from the body so the reader can give it the
+     * size and weight the article's own outline implies. [level] is the HTML
+     * heading level, 1 being the top.
+     */
+    data class Heading(
+        val level: Int,
+        override val text: String,
+        override val links: List<LinkSpan> = emptyList(),
+    ) : Prose
 
     /** An `<img>` with a resolved, absolute URL and an optional caption. */
     data class Image(val url: String, val caption: String?) : EntryBlock
@@ -29,8 +48,8 @@ internal data class LinkSpan(val start: Int, val end: Int, val url: String)
 
 /**
  * Splits [html] into [EntryBlock]s. `<figure>` blocks (and any stray `<img>`)
- * become image blocks; everything between them is plain-prose stripped with
- * [stripHtml]. Image sources are resolved against [baseUrl] (the entry's own
+ * become image blocks, `<h1>`-`<h6>` become heading blocks; everything between
+ * them is plain-prose stripped with [stripHtml]. Image sources are resolved against [baseUrl] (the entry's own
  * article URL) the same way paragraph links are, because feeds routinely write
  * them root-relative — a Hugo site publishes `<img src="/blog/img.webp">`. An
  * image that cannot be resolved to an absolute URL is dropped rather than
@@ -67,11 +86,17 @@ private fun addTextBlocks(
     if (chunk.isBlank()) return
 
     var cursor = 0
-    for (img in IMG.findAll(chunk)) {
-        addParagraph(chunk.substring(cursor, img.range.first), blocks)
-        val src = imageSrc(img.value, baseUrl)
-        if (src != null) blocks += EntryBlock.Image(src, caption = null)
-        cursor = img.range.last + 1
+    for (match in HEADING_OR_IMG.findAll(chunk)) {
+        addParagraph(chunk.substring(cursor, match.range.first), blocks)
+        val level = match.groups[1]?.value?.toIntOrNull()
+        if (level != null) {
+            val (text, links) = stripHtmlAndLinks(match.groups[2]!!.value)
+            if (text.isNotBlank()) blocks += EntryBlock.Heading(level, text, links)
+        } else {
+            val src = imageSrc(match.value, baseUrl)
+            if (src != null) blocks += EntryBlock.Image(src, caption = null)
+        }
+        cursor = match.range.last + 1
     }
     addParagraph(chunk.substring(cursor), blocks)
 }
@@ -173,7 +198,14 @@ private fun imageSrc(html: String, baseUrl: String?): String? {
     return resolved.takeIf { it.startsWith("http://") || it.startsWith("https://") }
 }
 
-private val IMG = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
+/**
+ * A heading or a stray image, in document order. Group 1 is the heading level
+ * and group 2 its inner markup; both are absent for an `<img>`.
+ */
+private val HEADING_OR_IMG = Regex(
+    "<h([1-6])\\b[^>]*>(.*?)</h\\1\\s*>|<img\\b[^>]*>",
+    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+)
 
 private val IMG_SRC = Regex(
     """\bsrc\s*=\s*["']([^"']+)["']""",

@@ -39,6 +39,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -146,10 +148,10 @@ fun EntryScreen(state: AppState, entryId: String) {
         parseEntryBlocks(body, state.entryHref)
     }
 
-    // Find matches live inside paragraphs; images are skipped.
+    // Find matches live inside prose (paragraphs and headings); images are skipped.
     val matchesByBlock = remember(blocks, searchQuery) {
         blocks.map { block ->
-            if (block is EntryBlock.Paragraph) findMatches(block.text, searchQuery) else emptyList()
+            if (block is EntryBlock.Prose) findMatches(block.text, searchQuery) else emptyList()
         }
     }
     val totalMatches = matchesByBlock.sumOf { it.size }
@@ -263,16 +265,29 @@ fun EntryScreen(state: AppState, entryId: String) {
                         Text(stringResource(Res.string.no_content), style = MaterialTheme.typography.bodyMedium)
                     } else {
                         blocks.forEachIndexed { blockIndex, block ->
-                            if (blockIndex > 0) Spacer(Modifier.height(BlockSpacing))
+                            if (blockIndex > 0) {
+                                // A heading needs more air above it than the gap
+                                // that separates two paragraphs.
+                                Spacer(
+                                    Modifier.height(
+                                        if (block is EntryBlock.Heading) {
+                                            HeadingSpacing
+                                        } else {
+                                            BlockSpacing
+                                        },
+                                    ),
+                                )
+                            }
                             when (block) {
-                                is EntryBlock.Paragraph -> {
+                                is EntryBlock.Prose -> {
                                     val localMatches = matchesByBlock[blockIndex]
                                     val currentLocal = globalMatches.getOrNull(currentMatch)
                                         ?.takeIf { it.first == blockIndex }
                                         ?.second
                                         ?: -1
                                     val annotated = paragraphAnnotatedString(
-                                        paragraph = block,
+                                        text = block.text,
+                                        links = block.links,
                                         matches = localMatches,
                                         currentMatch = currentLocal,
                                         matchStyle = matchStyle,
@@ -288,7 +303,11 @@ fun EntryScreen(state: AppState, entryId: String) {
                                     )
                                     Text(
                                         text = annotated,
-                                        style = bodyStyle,
+                                        style = when (block) {
+                                            is EntryBlock.Heading ->
+                                                headingStyle(block.level, bodyFontSize)
+                                            is EntryBlock.Paragraph -> bodyStyle
+                                        },
                                         onTextLayout = { textLayouts[blockIndex] = it },
                                         modifier = Modifier.onGloballyPositioned {
                                             textTops[blockIndex] = it.positionInRoot().y
@@ -310,6 +329,30 @@ fun EntryScreen(state: AppState, entryId: String) {
 private const val WithMargin = 24f
 
 private val BlockSpacing = 16.dp
+
+/** Space above a section heading, so sections read as sections. */
+private val HeadingSpacing = 28.dp
+
+/**
+ * A heading's style, scaled from the reader's configured body size rather than
+ * taken from the theme: headings have to grow with the text they introduce, and
+ * flattening them to the body style is what made them indistinguishable.
+ */
+private fun headingStyle(level: Int, bodyFontSize: Int): TextStyle {
+    val scale = when (level) {
+        1 -> 1.75f
+        2 -> 1.5f
+        3 -> 1.3f
+        4 -> 1.15f
+        else -> 1.05f
+    }
+    val fontSize = bodyFontSize * scale
+    return TextStyle(
+        fontSize = fontSize.sp,
+        lineHeight = (fontSize * 1.25f).sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+}
 
 /** The prose measure; matches the app's other screens so long lines stay readable. */
 private val ReadingWidth = 720.dp

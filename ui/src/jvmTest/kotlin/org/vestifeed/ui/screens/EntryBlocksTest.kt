@@ -115,6 +115,51 @@ class EntryBlocksTest {
     }
 
     @Test
+    fun headingsBecomeHeadingBlocks() {
+        val html = "<h2>Common Wisdom</h2><p>Body</p><h3>Details</h3><p>More</p>"
+
+        assertEquals(
+            listOf(
+                EntryBlock.Heading(2, "Common Wisdom"),
+                EntryBlock.Paragraph("Body"),
+                EntryBlock.Heading(3, "Details"),
+                EntryBlock.Paragraph("More"),
+            ),
+            parseEntryBlocks(html),
+        )
+    }
+
+    @Test
+    fun headingDropsInlineMarkupButKeepsItsLink() {
+        val html = "<h2>Why <em>headings</em> <a href=\"/x\">matter</a></h2>"
+
+        assertEquals(
+            listOf(
+                EntryBlock.Heading(
+                    level = 2,
+                    text = "Why headings matter",
+                    links = listOf(LinkSpan(start = 13, end = 19, url = "/x")),
+                ),
+            ),
+            parseEntryBlocks(html),
+        )
+    }
+
+    @Test
+    fun headingKeepsItsPlaceBetweenParagraphs() {
+        val html = "<p>Intro</p><h2>Section</h2><p>Outro</p>"
+
+        assertEquals(
+            listOf(
+                EntryBlock.Paragraph("Intro"),
+                EntryBlock.Heading(2, "Section"),
+                EntryBlock.Paragraph("Outro"),
+            ),
+            parseEntryBlocks(html),
+        )
+    }
+
+    @Test
     fun paragraphsKeepTheirBreaks() {
         assertEquals(
             listOf(EntryBlock.Paragraph("One\n\nTwo")),
@@ -222,7 +267,8 @@ class EntryBlocksTest {
         )
 
         val annotated = paragraphAnnotatedString(
-            paragraph = paragraph,
+            text = paragraph.text,
+            links = paragraph.links,
             matches = emptyList(),
             currentMatch = -1,
             matchStyle = SpanStyle(),
@@ -248,7 +294,8 @@ class EntryBlocksTest {
         )
 
         val annotated = paragraphAnnotatedString(
-            paragraph = paragraph,
+            text = paragraph.text,
+            links = paragraph.links,
             matches = emptyList(),
             currentMatch = -1,
             matchStyle = SpanStyle(),
