@@ -140,7 +140,11 @@ fun EntryScreen(state: AppState, entryId: String) {
     }
 
     val body = current.contentText?.takeIf { it.isNotBlank() } ?: current.summary.orEmpty()
-    val blocks = remember(current.id, body) { parseEntryBlocks(body) }
+    // Relative image sources are resolved against the article URL, so the memo
+    // key has to include it.
+    val blocks = remember(current.id, body, state.entryHref) {
+        parseEntryBlocks(body, state.entryHref)
+    }
 
     // Find matches live inside paragraphs; images are skipped.
     val matchesByBlock = remember(blocks, searchQuery) {

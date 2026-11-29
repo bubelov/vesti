@@ -68,10 +68,49 @@ class EntryBlocksTest {
     }
 
     @Test
-    fun relativeUrlIsDropped() {
+    fun relativeUrlWithoutABaseIsDropped() {
         assertEquals(
             listOf(EntryBlock.Paragraph("A"), EntryBlock.Paragraph("B")),
             parseEntryBlocks("<p>A</p><img src=\"/img/x.jpg\"><p>B</p>"),
+        )
+    }
+
+    /**
+     * Feeds routinely write image sources root-relative; a browser resolves
+     * them against the page, and so must the reader, or the picture silently
+     * disappears from the article.
+     */
+    @Test
+    fun relativeUrlResolvesAgainstTheEntryUrl() {
+        val base = "https://example.com/blog/2026/post/"
+
+        assertEquals(
+            listOf(EntryBlock.Image("https://example.com/img/x.jpg", null)),
+            parseEntryBlocks("<img src=\"/img/x.jpg\">", base),
+        )
+        assertEquals(
+            listOf(EntryBlock.Image("https://example.com/blog/2026/post/img/x.jpg", null)),
+            parseEntryBlocks("<img src=\"img/x.jpg\">", base),
+        )
+    }
+
+    @Test
+    fun relativeFigureImageKeepsItsCaption() {
+        val html = """
+            <figure>
+              <a href="/blog/img/full.webp"><img src="/blog/img/x.webp" alt=""></a>
+              <figcaption>Picture by <a href="https://unsplash.com/@someone">Someone</a></figcaption>
+            </figure>
+        """.trimIndent()
+
+        assertEquals(
+            listOf(
+                EntryBlock.Image(
+                    "https://example.com/blog/img/x.webp",
+                    "Picture by Someone",
+                ),
+            ),
+            parseEntryBlocks(html, "https://example.com/blog/2026/post/"),
         )
     }
 

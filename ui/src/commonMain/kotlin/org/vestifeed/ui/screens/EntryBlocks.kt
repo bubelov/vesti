@@ -16,7 +16,7 @@ internal sealed interface EntryBlock {
         val links: List<LinkSpan> = emptyList(),
     ) : EntryBlock
 
-    /** An `<img>` with an absolute URL and an optional caption. */
+    /** An `<img>` with a resolved, absolute URL and an optional caption. */
     data class Image(val url: String, val caption: String?) : EntryBlock
 }
 
@@ -30,19 +30,22 @@ internal data class LinkSpan(val start: Int, val end: Int, val url: String)
 /**
  * Splits [html] into [EntryBlock]s. `<figure>` blocks (and any stray `<img>`)
  * become image blocks; everything between them is plain-prose stripped with
- * [stripHtml]. Images without an absolute URL are dropped rather than rendered
- * broken.
+ * [stripHtml]. Image sources are resolved against [baseUrl] (the entry's own
+ * article URL) the same way paragraph links are, because feeds routinely write
+ * them root-relative — a Hugo site publishes `<img src="/blog/img.webp">`. An
+ * image that cannot be resolved to an absolute URL is dropped rather than
+ * rendered broken.
  */
-internal fun parseEntryBlocks(html: String): List<EntryBlock> {
+internal fun parseEntryBlocks(html: String, baseUrl: String? = null): List<EntryBlock> {
     if (html.isBlank()) return emptyList()
 
     val blocks = mutableListOf<EntryBlock>()
     var cursor = 0
     for (figure in FIGURE.findAll(html)) {
-        addTextBlocks(html.substring(cursor, figure.range.first), blocks)
+        addTextBlocks(html.substring(cursor, figure.range.first), baseUrl, blocks)
 
         val inner = figure.groupValues[1]
-        val src = imageSrc(inner)
+        val src = imageSrc(inner, baseUrl)
         val caption = FIGCAPTION.find(inner)
             ?.groupValues
             ?.get(1)
@@ -52,17 +55,21 @@ internal fun parseEntryBlocks(html: String): List<EntryBlock> {
 
         cursor = figure.range.last + 1
     }
-    addTextBlocks(html.substring(cursor), blocks)
+    addTextBlocks(html.substring(cursor), baseUrl, blocks)
     return blocks
 }
 
-private fun addTextBlocks(chunk: String, blocks: MutableList<EntryBlock>) {
+private fun addTextBlocks(
+    chunk: String,
+    baseUrl: String?,
+    blocks: MutableList<EntryBlock>,
+) {
     if (chunk.isBlank()) return
 
     var cursor = 0
     for (img in IMG.findAll(chunk)) {
         addParagraph(chunk.substring(cursor, img.range.first), blocks)
-        val src = imageSrc(img.value)
+        val src = imageSrc(img.value, baseUrl)
         if (src != null) blocks += EntryBlock.Image(src, caption = null)
         cursor = img.range.last + 1
     }
@@ -154,14 +161,16 @@ private fun directoryOf(url: String?): String? {
     }
 }
 
-/** The absolute URL of the first `<img src=…>` in [html], or null. */
-private fun imageSrc(html: String): String? {
+/**
+ * The absolute URL of the first `<img src=…>` in [html], or null. A relative
+ * source is resolved against [baseUrl]; anything that does not end up as an
+ * absolute `http(s)` URL is dropped.
+ */
+private fun imageSrc(html: String, baseUrl: String?): String? {
     val src = IMG_SRC.find(html)?.groupValues?.get(1)?.trim().orEmpty()
-    return when {
-        src.startsWith("http://") || src.startsWith("https://") -> src
-        src.startsWith("//") -> "https:$src"
-        else -> null
-    }
+    if (src.isEmpty()) return null
+    val resolved = resolveLink(src, baseUrl) ?: return null
+    return resolved.takeIf { it.startsWith("http://") || it.startsWith("https://") }
 }
 
 private val IMG = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
