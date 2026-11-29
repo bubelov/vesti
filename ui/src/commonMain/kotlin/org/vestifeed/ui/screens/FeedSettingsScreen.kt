@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -54,6 +55,9 @@ import org.vestifeed.ui.resources.saved
 import org.vestifeed.ui.resources.show
 import org.vestifeed.ui.resources.title
 
+/** The form's width, centered on wide (desktop) windows like the other screens. */
+private val ContentWidth = 720.dp
+
 @Composable
 fun FeedSettingsScreen(state: AppState, feedId: String) {
     val scope = rememberCoroutineScope()
@@ -80,97 +84,100 @@ fun FeedSettingsScreen(state: AppState, feedId: String) {
         return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-    ) {
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text(stringResource(Res.string.title)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.height(20.dp))
-        Text(stringResource(Res.string.preview_images), style = MaterialTheme.typography.titleMedium)
-        PreviewOption(stringResource(Res.string.follow_global), showImages == null) { showImages = null }
-        PreviewOption(stringResource(Res.string.show), showImages == true) { showImages = true }
-        PreviewOption(stringResource(Res.string.hide), showImages == false) { showImages = false }
-
-        Spacer(Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = ContentWidth)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.open_entries_in_browser),
-                modifier = Modifier.weight(1f),
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text(stringResource(Res.string.title)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Switch(checked = openInBrowser == true, onCheckedChange = { openInBrowser = it })
-        }
 
-        Spacer(Modifier.height(24.dp))
-        Button(
-            onClick = {
-                scope.launch {
-                    val current = feed ?: return@launch
-                    val updated = current.copy(
-                        title = title,
-                        extShowPreviewImages = showImages,
-                        extOpenEntriesInBrowser = openInBrowser,
-                    )
-                    state.withDb {
-                        state.db.feed.insertOrReplace(updated)
-                        runCatching { backend(state.db, state.userAgent).updateFeedTitle(feedId, title) }
+            Spacer(Modifier.height(20.dp))
+            Text(stringResource(Res.string.preview_images), style = MaterialTheme.typography.titleMedium)
+            PreviewOption(stringResource(Res.string.follow_global), showImages == null) { showImages = null }
+            PreviewOption(stringResource(Res.string.show), showImages == true) { showImages = true }
+            PreviewOption(stringResource(Res.string.hide), showImages == false) { showImages = false }
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.open_entries_in_browser),
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = openInBrowser == true, onCheckedChange = { openInBrowser = it })
+            }
+
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = {
+                    scope.launch {
+                        val current = feed ?: return@launch
+                        val updated = current.copy(
+                            title = title,
+                            extShowPreviewImages = showImages,
+                            extOpenEntriesInBrowser = openInBrowser,
+                        )
+                        state.withDb {
+                            state.db.feed.insertOrReplace(updated)
+                            runCatching { backend(state.db, state.userAgent).updateFeedTitle(feedId, title) }
+                        }
+                        feed = updated
+                        message = getString(Res.string.saved)
                     }
-                    feed = updated
-                    message = getString(Res.string.saved)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            MaterialSymbol(MaterialSymbols.Save, contentDescription = null, size = 18.sp)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.save))
-        }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MaterialSymbol(MaterialSymbols.Save, contentDescription = null, size = 18.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.save))
+            }
 
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = {
-                scope.launch {
-                    val current = feed ?: return@launch
-                    val json = exportFeedSettings(listOf(current), state.conf.backend)
-                    state.platform.shareText(json)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            MaterialSymbol(MaterialSymbols.Download, contentDescription = null, size = 18.sp)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.export_settings))
-        }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        val current = feed ?: return@launch
+                        val json = exportFeedSettings(listOf(current), state.conf.backend)
+                        state.platform.shareText(json)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MaterialSymbol(MaterialSymbols.Download, contentDescription = null, size = 18.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.export_settings))
+            }
 
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = {
-                scope.launch {
-                    state.deleteFeed(feedId)
-                    state.pop()
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            MaterialSymbol(MaterialSymbols.Delete, contentDescription = null, size = 18.sp)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.delete_feed))
-        }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        state.deleteFeed(feedId)
+                        state.pop()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MaterialSymbol(MaterialSymbols.Delete, contentDescription = null, size = 18.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.delete_feed))
+            }
 
-        message?.let {
-            Spacer(Modifier.height(12.dp))
-            Text(it)
+            message?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it)
+            }
         }
     }
 }
