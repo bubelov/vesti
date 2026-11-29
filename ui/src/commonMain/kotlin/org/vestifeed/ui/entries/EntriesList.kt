@@ -11,6 +11,7 @@ import org.vestifeed.db.table.ConfTable
 import org.vestifeed.entries.EntryRowMappable
 import org.vestifeed.ui.EntriesList
 import org.vestifeed.ui.i18n.formatLocalizedDate
+import org.vestifeed.ui.metaLine
 import org.vestifeed.ui.resources.Res
 import org.vestifeed.ui.resources.news_list_is_empty
 import org.vestifeed.ui.resources.tag_has_no_unread_entries
@@ -129,9 +130,9 @@ fun entrySubtitle(row: EntryRow, showAuthor: Boolean, language: String?): String
         RelativeTime.OlderThanDay -> formatLocalizedDate(row.published, language)
     }
 
-    return listOfNotNull(
-        row.feedTitle.takeIf { it.isNotBlank() },
-        row.authorName.takeIf { showAuthor && it.isNotBlank() },
+    return metaLine(
+        row.feedTitle,
+        row.authorName.takeIf { showAuthor }.orEmpty(),
         time,
-    ).joinToString(" · ")
+    )
 }

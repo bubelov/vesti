@@ -54,6 +54,7 @@ import org.vestifeed.ui.RetryingAsyncImage
 import org.vestifeed.ui.i18n.formatLocalizedDate
 import org.vestifeed.ui.icons.MaterialSymbol
 import org.vestifeed.ui.icons.MaterialSymbols
+import org.vestifeed.ui.metaLine
 import org.vestifeed.ui.resources.Res
 import org.vestifeed.ui.resources.cannot_find_entry_with_id_s
 import org.vestifeed.ui.resources.close_search
@@ -245,15 +246,11 @@ fun EntryScreen(state: AppState, entryId: String) {
                     Text(current.title, style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(6.dp))
 
-                    val meta = buildString {
-                        if (feedTitle.isNotBlank()) append(feedTitle)
-                        if (current.authorName.isNotBlank()) {
-                            if (isNotEmpty()) append(" · ")
-                            append(current.authorName)
-                        }
-                        if (isNotEmpty()) append(" · ")
-                        append(formatLocalizedDate(current.published, state.conf.language))
-                    }
+                    val meta = metaLine(
+                        feedTitle,
+                        current.authorName,
+                        formatLocalizedDate(current.published, state.conf.language),
+                    )
                     Text(
                         meta,
                         style = MaterialTheme.typography.bodySmall,
