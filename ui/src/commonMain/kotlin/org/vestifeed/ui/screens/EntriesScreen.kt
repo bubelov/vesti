@@ -47,7 +47,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -157,7 +159,11 @@ private val OgImagePollInterval = 5.seconds
  * dimmed; bookmarking is done with a swipe on compact layouts.
  */
 @Composable
-fun EntriesScreen(state: AppState, screen: Screen.Entries) {
+internal fun EntriesScreen(
+    state: AppState,
+    screen: Screen.Entries,
+    shortcuts: EntryListShortcuts,
+) {
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<EntryRow>>(emptyList()) }
     var bookmarked by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
@@ -348,6 +354,36 @@ fun EntriesScreen(state: AppState, screen: Screen.Entries) {
             state.refreshUnreadCount()
             state.sync.pushInBackground()
         }
+    }
+
+    // The entry the Space shortcut acts on: the first item in the viewport's
+    // reading order. Asked of the lazy layout rather than taken from rows.first()
+    // so a scrolled list marks the entry at the top of what is on screen, not
+    // one the reader has scrolled past.
+    fun topmostVisibleEntry(): EntryRow? {
+        val key = if (entriesView == ConfTable.EntriesView.Cards) {
+            gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+        } else {
+            listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+        }
+        return rows.firstOrNull { it.id == key }
+    }
+
+    // Publish the shortcuts after each composition so they always act on the
+    // rows and list layout currently on screen. The app-wide handler outlives
+    // this composable, so it must not be left pointing at a list that is gone.
+    SideEffect {
+        shortcuts.markTopRead = if (screen.list is EntriesList.Unread) {
+            { topmostVisibleEntry()?.let { onEntryMarkRead(it) } }
+        } else {
+            null
+        }
+        shortcuts.toggleTopBookmark = {
+            topmostVisibleEntry()?.let { onEntryBookmark(it) }
+        }
+    }
+    DisposableEffect(shortcuts) {
+        onDispose { shortcuts.clear() }
     }
 
     Column(Modifier.fillMaxSize()) {

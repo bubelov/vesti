@@ -2,7 +2,9 @@
 
 package org.vestifeed.ui
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -30,6 +32,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -80,6 +85,7 @@ import org.vestifeed.ui.screens.CuratedCollectionScreen
 import org.vestifeed.ui.screens.CuratedCollectionsScreen
 import org.vestifeed.ui.screens.DbStatsScreen
 import org.vestifeed.ui.screens.EntriesScreen
+import org.vestifeed.ui.screens.EntryListShortcuts
 import org.vestifeed.ui.screens.EntryScreen
 import org.vestifeed.ui.screens.FeedSettingsScreen
 import org.vestifeed.ui.screens.FeedsScreen
@@ -151,40 +157,85 @@ fun VestiApp(
 
 @Composable
 private fun MainScaffold(state: AppState, screen: Screen) {
-    Scaffold(
-        topBar = { AppTopBar(state, screen) },
-        // The bar switches between the root tabs; a pushed screen (an entry, a
-        // feed's settings, search) is a detour under the back arrow, and giving
-        // it the bar's height buys nothing while it competes with the content.
-        bottomBar = {
-            if (!state.canGoBack()) BottomBar(state, screen)
-        },
-        floatingActionButton = {
-            // Following a new feed is the Feeds screen's primary action.
-            if (screen is Screen.Feeds) {
-                FloatingActionButton(onClick = { state.addFeedDialogVisible = true }) {
-                    MaterialSymbol(MaterialSymbols.Add, contentDescription = stringResource(Res.string.add_feed))
+    // The entry-list shortcuts are handled above the app bar. After a click on
+    // the sync button focus sits in the app bar, so a key handler installed on
+    // the list itself would never see the keys again.
+    val shortcuts = remember { EntryListShortcuts() }
+    EntryShortcutHost(
+        active = screen is Screen.Entries,
+        focusKey = screen,
+        shortcuts = shortcuts,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = { AppTopBar(state, screen) },
+            // The bar switches between the root tabs; a pushed screen (an entry, a
+            // feed's settings, search) is a detour under the back arrow, and giving
+            // it the bar's height buys nothing while it competes with the content.
+            bottomBar = {
+                if (!state.canGoBack()) BottomBar(state, screen)
+            },
+            floatingActionButton = {
+                // Following a new feed is the Feeds screen's primary action.
+                if (screen is Screen.Feeds) {
+                    FloatingActionButton(onClick = { state.addFeedDialogVisible = true }) {
+                        MaterialSymbol(MaterialSymbols.Add, contentDescription = stringResource(Res.string.add_feed))
+                    }
                 }
-            }
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when (screen) {
-                is Screen.Entries -> EntriesScreen(state, screen)
-                is Screen.EntryDetail -> EntryScreen(state, screen.entryId)
-                Screen.Feeds -> FeedsScreen(state)
-                Screen.CuratedFeeds -> CuratedCollectionsScreen(state)
-                is Screen.CuratedCollection -> CuratedCollectionScreen(state, screen.collectionId)
-                is Screen.FeedSettings -> FeedSettingsScreen(state, screen.feedId)
-                Screen.Search -> SearchScreen(state)
-                Screen.Tags -> TagsScreen(state)
-                Screen.Podcasts -> PodcastsScreen(state)
-                Screen.Settings -> SettingsScreen(state)
-                Screen.DbStats -> DbStatsScreen(state)
-                else -> Unit
+            },
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                when (screen) {
+                    is Screen.Entries -> EntriesScreen(state, screen, shortcuts)
+                    is Screen.EntryDetail -> EntryScreen(state, screen.entryId)
+                    Screen.Feeds -> FeedsScreen(state)
+                    Screen.CuratedFeeds -> CuratedCollectionsScreen(state)
+                    is Screen.CuratedCollection -> CuratedCollectionScreen(state, screen.collectionId)
+                    is Screen.FeedSettings -> FeedSettingsScreen(state, screen.feedId)
+                    Screen.Search -> SearchScreen(state)
+                    Screen.Tags -> TagsScreen(state)
+                    Screen.Podcasts -> PodcastsScreen(state)
+                    Screen.Settings -> SettingsScreen(state)
+                    Screen.DbStats -> DbStatsScreen(state)
+                    else -> Unit
+                }
             }
         }
     }
+}
+
+/**
+ * Hosts the scaffold and gives the entry lists a stable shortcut target.
+ *
+ * Focus is requested when the screen changes ([focusKey]), so the keys work on
+ * arrival without a click. The handler previews keys: after a click on the sync
+ * button focus rests on that button, and a focused `clickable` consumes Space
+ * themselves, so only a preview from above the app bar keeps the shortcut alive.
+ * Being focusable only while [active] leaves screens with text fields to their
+ * own focus, and the list fills in the actual actions.
+ */
+@Composable
+internal fun EntryShortcutHost(
+    active: Boolean,
+    focusKey: Any?,
+    shortcuts: EntryListShortcuts,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(active, focusKey) {
+        if (active) focusRequester.requestFocus()
+    }
+
+    Box(
+        modifier = modifier
+            .then(
+                if (active) Modifier.focusRequester(focusRequester).focusable() else Modifier,
+            )
+            .onPreviewKeyEvent { shortcuts.handle(it) },
+        content = content,
+    )
 }
 
 /**
