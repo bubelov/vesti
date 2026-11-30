@@ -14,8 +14,9 @@ Usage:
                        Waydroid first if it is not already running. The desktop
                        app runs on the local JVM, so code changes need a restart;
                        an instance that is already up is stopped first.
-  ./devtools publish   Build a signed nightly APK and upload it to
-                       vestifeed.org
+  ./devtools publish   Build the nightly APK and the Linux AppImage and upload
+                       them to vestifeed.org. --no-deploy builds without
+                       uploading.
 EOF
 }
 
@@ -179,6 +180,94 @@ EOF
 }
 
 # END emulator section
+
+# START appimage section
+
+# appimagetool only publishes a moving "continuous" build, so the URL can be
+# overridden to pin one. A ready-made binary can also be pointed at directly
+# with APPIMAGETOOL=/path/to/appimagetool.
+appimagetool_url_default="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+
+# Downloads and extracts appimagetool into a cache on first use, then prints the
+# path to a runnable appimagetool. The extracted form is used so packing does
+# not need a FUSE mount of the tool itself.
+prepare_appimagetool() {
+  if [ -n "${APPIMAGETOOL:-}" ]; then
+    printf '%s' "$APPIMAGETOOL"
+    return 0
+  fi
+
+  local dir="${XDG_CACHE_HOME:-$HOME/.cache}/vesti/appimagetool"
+  local apprun="$dir/squashfs-root/AppRun"
+  if [ -x "$apprun" ]; then
+    printf '%s' "$apprun"
+    return 0
+  fi
+
+  local url="${APPIMAGETOOL_URL:-$appimagetool_url_default}"
+  echo "Downloading appimagetool from $url..." >&2
+  mkdir -p "$dir"
+  local image="$dir/appimagetool-x86_64.AppImage"
+  curl -fsSL -o "$image" "$url"
+  chmod +x "$image"
+  rm -rf "$dir/squashfs-root"
+  (cd "$dir" && "$image" --appimage-extract >/dev/null)
+  if [ ! -x "$apprun" ]; then
+    echo "Error: could not extract appimagetool" >&2
+    return 1
+  fi
+  printf '%s' "$apprun"
+}
+
+# Wraps the jpackage app image the Compose plugin produces
+# (:desktopApp:createDistributable) in an AppDir and packs it into a
+# single-file AppImage at $1. The app image already carries its own runtime, so
+# the result needs no Java on the machine that runs it.
+build_desktop_appimage() {
+  local out="$1"
+  local app_dir="desktopApp/build/compose/binaries/main/app/Vesti"
+  if [ ! -x "$app_dir/bin/Vesti" ]; then
+    echo "Error: desktop app image not found at $app_dir; run :desktopApp:createDistributable first." >&2
+    return 1
+  fi
+
+  local out_dir appdir
+  out_dir="$(dirname "$out")"
+  appdir="$out_dir/Vesti.AppDir"
+  rm -rf "$out_dir"
+  mkdir -p "$appdir/usr"
+  cp -a "$app_dir/." "$appdir/usr/"
+
+  cat > "$appdir/AppRun" <<'RUN'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/Vesti" "$@"
+RUN
+  chmod +x "$appdir/AppRun"
+
+  cat > "$appdir/Vesti.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Vesti
+Comment=RSS and Atom feed reader
+Exec=Vesti
+Icon=Vesti
+Categories=Network;News;
+Terminal=false
+StartupWMClass=Vesti
+DESKTOP
+
+  cp desktopApp/src/commonMain/composeResources/drawable/icon.png "$appdir/Vesti.png"
+  ln -sf Vesti.png "$appdir/.DirIcon"
+
+  local appimagetool
+  appimagetool="$(prepare_appimagetool)" || return 1
+
+  echo "Packing $out..."
+  ARCH=x86_64 "$appimagetool" "$appdir" "$out"
+}
+
+# END appimage section
 
 # START app section
 
@@ -465,25 +554,37 @@ cmd_run() {
 }
 
 cmd_publish() {
-  case "${1:-}" in
-    help|-h|--help) print_usage; return 0 ;;
-  esac
+  local deploy=1
+  local gradle_args=()
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      --no-deploy) deploy=0 ;;
+      help|-h|--help) print_usage; return 0 ;;
+      *) gradle_args+=("$arg") ;;
+    esac
+  done
 
   local apk_path="./app/build/outputs/apk/nightly/app-nightly.apk"
   local manifest_src="./app/build/updates/vesti-nightly.json"
+  local appimage_out="desktopApp/build/compose/appimage/vesti-beta.AppImage"
+  local metadata_out="desktopApp/build/compose/metadata.json"
   local remote_dir="root@vestifeed.org:/srv/http/vestifeed.org/releases"
+  local url_base="https://vestifeed.org/releases"
 
   # The nightly is an Android build, so Gradle needs the SDK just like the
   # Android run does; it is found through the same env/property fallbacks.
   require_android_sdk || return 1
 
-  # Stamp the build so the APK and the manifest it publishes agree and each
-  # rollout is newer than the last one users may have installed.
+  # Stamp the build so the APK, the AppImage and the metadata published beside
+  # them agree, and each rollout is newer than the last one users may have
+  # installed.
   local build_time
   build_time=$(date +%s%3N)
 
-  echo "Building nightly APK..."
-  ./gradlew assembleNightly :app:writeUpdateManifest -PvestiBuildTime="$build_time"
+  echo "Building the nightly APK and the Linux app image..."
+  ./gradlew assembleNightly :app:writeUpdateManifest :desktopApp:createDistributable \
+    -PvestiBuildTime="$build_time" ${gradle_args[@]+"${gradle_args[@]}"}
 
   if [ ! -f "$apk_path" ]; then
     echo "Error: nightly APK not found at $apk_path" >&2
@@ -494,11 +595,68 @@ cmd_publish() {
     return 1
   fi
 
-  echo "Uploading the nightly APK and its update manifest to vestifeed.org..."
+  echo "Building the Linux AppImage..."
+  build_desktop_appimage "$appimage_out"
+  if [ ! -x "$appimage_out" ]; then
+    echo "Error: AppImage not found at $appimage_out" >&2
+    return 1
+  fi
+
+  # The version is read back from the manifest the APK build wrote, so the
+  # metadata describes exactly that APK; copying the numbers by hand would let
+  # the two drift.
+  local version_code version_name
+  version_code="$(sed -n 's/.*"versionCode":\([0-9]*\).*/\1/p' "$manifest_src" | head -n1)"
+  version_name="$(sed -n 's/.*"versionName":"\([^"]*\)".*/\1/p' "$manifest_src" | head -n1)"
+  if [ -z "$version_code" ] || [ -z "$version_name" ]; then
+    echo "Error: could not read the version from $manifest_src" >&2
+    return 1
+  fi
+
+  local apk_sha256 appimage_sha256
+  apk_sha256=$(sha256sum "$apk_path" | cut -d' ' -f1)
+  appimage_sha256=$(sha256sum "$appimage_out" | cut -d' ' -f1)
+
+  # One entry per package format, keyed by id the way geogallery publishes its
+  # builds, so an updater can ask for the package it runs from without the
+  # entries colliding. The checksums let it refuse a truncated or swapped
+  # download.
+  mkdir -p "$(dirname "$metadata_out")"
+  cat > "$metadata_out" <<JSON
+{
+  "android-beta": {
+    "code": $version_code,
+    "name": "$version_name",
+    "buildTime": $build_time,
+    "sha256": "$apk_sha256",
+    "url": "$url_base/vesti-beta.apk"
+  },
+  "appimage-beta": {
+    "code": $version_code,
+    "name": "$version_name",
+    "buildTime": $build_time,
+    "sha256": "$appimage_sha256",
+    "url": "$url_base/vesti-beta.AppImage"
+  }
+}
+JSON
+
+  if [ "$deploy" -eq 0 ]; then
+    echo "Built $apk_path and $appimage_out; metadata at $metadata_out (not deployed)."
+    return 0
+  fi
+
+  echo "Uploading the APK, the AppImage and their metadata to vestifeed.org..."
   # Renamed on the way out: the local build outputs carry Gradle's names, but
-  # the manifest URL and the download link both point at vesti-nightly.*.
-  rsync -avz "$apk_path" "$remote_dir/vesti-nightly.apk"
+  # the download links point at vesti-beta.apk and vesti-beta.AppImage. The
+  # manifest keeps the vesti-nightly.json name: it is baked into every installed
+  # nightly, so moving it would strand them.
+  # The metadata goes last: installed builds fetch it before a download, so it
+  # must never name a file that is only half there.
+  rsync -avz "$apk_path" "$remote_dir/vesti-beta.apk"
+  rsync -avz --chmod=F755 "$appimage_out" "$remote_dir/vesti-beta.AppImage"
   rsync -avz "$manifest_src" "$remote_dir/vesti-nightly.json"
+  rsync -avz "$metadata_out" "$remote_dir/metadata.json"
 }
 
 # END app section

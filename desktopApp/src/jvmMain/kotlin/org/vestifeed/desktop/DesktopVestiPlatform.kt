@@ -11,7 +11,10 @@ import java.net.URI
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.system.exitProcess
+import org.vestifeed.desktop.update.DesktopUpdateService
 import org.vestifeed.ui.VestiPlatform
+import org.vestifeed.ui.updates.UpdateService
 
 /**
  * Desktop implementation of the shared UI's platform services. Opening a link
@@ -21,6 +24,26 @@ import org.vestifeed.ui.VestiPlatform
  * (position, duration, scrubber) behaves as it does on Android.
  */
 class DesktopVestiPlatform : VestiPlatform {
+
+    /**
+     * The AppImage's self-update channel, or null outside an AppImage: a
+     * development run or the .deb package has no single file to replace, so the
+     * update check stays hidden.
+     */
+    override val updates: UpdateService? = DesktopUpdateService.forCurrentBuild()
+
+    /**
+     * Ends the application, set when the window opens. An installed update has
+     * already spawned its replacement, which is waiting for this process to
+     * exit.
+     */
+    @Volatile
+    var exitForUpdate: (() -> Unit)? = null
+
+    override fun restartForUpdate() {
+        val quit = exitForUpdate
+        if (quit != null) quit() else exitProcess(0)
+    }
 
     // Desktop has no touch pull gesture.
     override val supportsPullToRefresh: Boolean = false

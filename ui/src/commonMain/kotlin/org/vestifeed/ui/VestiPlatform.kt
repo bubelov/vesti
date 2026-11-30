@@ -9,10 +9,19 @@ import org.vestifeed.ui.updates.UpdateService
  */
 interface VestiPlatform {
     /**
-     * The host's self-update channel, or null when the host cannot install
-     * packages (desktop, browser) so the update check is hidden.
+     * The host's self-update channel, or null when the host cannot replace its
+     * own package (the browser), or is not running from one it can replace (a
+     * development build, the .deb package) so the update check is hidden.
      */
     val updates: UpdateService? get() = null
+
+    /**
+     * Closes the app once an update replaced the package it runs from, so the
+     * replacement starts in its place. Only hosts whose [updates] reports
+     * [org.vestifeed.ui.updates.UpdateInstallResult.RestartRequired] call this;
+     * the others never do.
+     */
+    fun restartForUpdate() {}
 
     /**
      * Whether the host supports the touch pull-to-refresh gesture on the entry

@@ -10,7 +10,7 @@ class UpdateStatusTest {
         versionCode = 24,
         versionName = "0.4.3",
         buildTime = 1_000_000L,
-        apk = "https://vestifeed.org/releases/vesti-nightly.apk",
+        apk = "https://vestifeed.org/releases/vesti-beta.apk",
     )
 
     @Test

@@ -70,3 +70,47 @@ compose.resources {
     // generated there even though this module only targets JVM.
     packageOfResClass = "org.vestifeed.desktop.resources"
 }
+
+/*
+ * The desktop updater's view of the running build: which version it is and when
+ * it was built. The numbers are read from :app rather than repeated here, so an
+ * AppImage can never disagree with the APK, and the build time is the same
+ * `vestiBuildTime` that stamps the Android build and the published metadata
+ * (see `devtools publish`). Kept as a resource so it lands in the package
+ * without generating sources.
+ */
+private val appBuildScript = file("../app/build.gradle.kts").readText()
+private val appVersionName = Regex("""versionName\s*=\s*"([^"]+)"""")
+    .find(appBuildScript)?.groupValues?.get(1)
+    ?: error("could not read versionName from app/build.gradle.kts")
+private val appVersionCode = Regex("""versionCode\s*=\s*(\d+)""")
+    .find(appBuildScript)?.groupValues?.get(1)?.toInt()
+    ?: error("could not read versionCode from app/build.gradle.kts")
+
+private val desktopBuildInfoDir = layout.buildDirectory.dir("generated/build-info")
+private val desktopBuildTime = providers.gradleProperty("vestiBuildTime").orElse("0")
+
+val writeDesktopBuildInfo by tasks.registering {
+    val output = desktopBuildInfoDir.map { it.file("desktop-build.properties") }
+    inputs.property("versionName", appVersionName)
+    inputs.property("versionCode", appVersionCode)
+    inputs.property("buildTime", desktopBuildTime)
+    outputs.file(output)
+    doLast {
+        output.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(
+                listOf(
+                    "versionName=$appVersionName",
+                    "versionCode=$appVersionCode",
+                    "buildTime=${desktopBuildTime.get()}",
+                ).joinToString("\n", postfix = "\n"),
+            )
+        }
+    }
+}
+
+// The properties file has to exist before the resources are processed, and
+// `srcDir` only takes directories, so the dependency is explicit.
+kotlin.sourceSets.getByName("jvmMain").resources.srcDir(desktopBuildInfoDir)
+tasks.named("jvmProcessResources") { dependsOn(writeDesktopBuildInfo) }

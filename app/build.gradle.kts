@@ -150,7 +150,7 @@ tasks.register("writeUpdateManifest") {
         file.writeText(
             "{\"versionCode\":$versionCode,\"versionName\":\"$versionName\"," +
                 "\"buildTime\":$buildTimeValue," +
-                "\"apk\":\"https://vestifeed.org/releases/vesti-nightly.apk\"}"
+                "\"apk\":\"https://vestifeed.org/releases/vesti-beta.apk\"}"
         )
     }
 }

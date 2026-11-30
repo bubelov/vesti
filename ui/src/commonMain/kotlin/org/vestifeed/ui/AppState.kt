@@ -325,6 +325,12 @@ class AppState(
             updateProgress = null
             when (result) {
                 UpdateInstallResult.Started -> availableUpdate = null
+                UpdateInstallResult.RestartRequired -> {
+                    // The replacement is already waiting for this process to
+                    // exit; the prompt has done its job.
+                    availableUpdate = null
+                    platform.restartForUpdate()
+                }
                 UpdateInstallResult.NeedsPermission ->
                     updateMessage = getString(Res.string.allow_vesti_to_install_updates)
                 is UpdateInstallResult.Failed -> updateMessage = result.message

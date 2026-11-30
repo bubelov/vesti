@@ -34,10 +34,12 @@ import org.jetbrains.compose.resources.painterResource
 import org.vestifeed.db.Database
 import org.vestifeed.desktop.resources.Res
 import org.vestifeed.desktop.resources.icon
+import org.vestifeed.desktop.update.DesktopBuildInfo
 import org.vestifeed.og.OgImageFetcher
 import org.vestifeed.ui.VestiApp
 
-private const val USER_AGENT = "Vesti/0.4.3 (Desktop)"
+private val BUILD_INFO = DesktopBuildInfo.load()
+private val USER_AGENT = "Vesti/${BUILD_INFO.versionName} (Desktop)"
 
 // Holds the single-instance lock reachable for as long as the app runs: if the
 // channel were collected, its cleaner would release the lock mid-session.
@@ -102,13 +104,21 @@ private fun startUi() = application {
     // reports the screen's size, which is not what should be restored.
     var restoreSize by remember { mutableStateOf(initialSize) }
 
+    // The window's close button and an installed update both end the app; either
+    // way the geometry is saved first.
+    val closeApp = {
+        persistGeometry(windowState, restoreSize, geometryFile)
+        exitApplication()
+    }
+    val platform = remember { DesktopVestiPlatform() }
+    // An update has already spawned its replacement, which waits for this
+    // process to exit (see DesktopUpdateService).
+    platform.exitForUpdate = closeApp
+
     Window(
         // A resize immediately followed by a close may not have reached the
         // debounced save below.
-        onCloseRequest = {
-            persistGeometry(windowState, restoreSize, geometryFile)
-            exitApplication()
-        },
+        onCloseRequest = closeApp,
         title = "Vesti",
         // The same artwork as the Android launcher icon, so the window/taskbar
         // entry does not fall back to the Java runtime's default icon.
@@ -164,7 +174,7 @@ private fun startUi() = application {
         }
 
         VestiApp(
-            platform = remember { DesktopVestiPlatform() },
+            platform = platform,
             database = database,
             userAgent = USER_AGENT,
             density = uiDensity,
@@ -217,14 +227,4 @@ private fun persistGeometry(state: WindowState, restoreSize: DpSize, file: File)
         height = restoreSize.height.value.roundToInt(),
         maximized = state.placement == WindowPlacement.Maximized,
     ).save(file)
-}
-
-private fun dataDirectory(): File {
-    val os = System.getProperty("os.name").lowercase()
-    val home = System.getProperty("user.home")
-    return when {
-        os.contains("win") -> File(System.getenv("APPDATA") ?: home, "Vesti")
-        os.contains("mac") -> File(home, "Library/Application Support/Vesti")
-        else -> File(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share", "Vesti")
-    }
 }
