@@ -23,12 +23,16 @@
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <h1>Sovereign <span class="keep">Publishing.</span><br><em>Sovereign Reading.</em></h1>
-          <p class="lede">Social networks are gatekeepers. Vesti gives readers their sovereignty back. You choose what you see, with no censorship, algorithms or propaganda in between.</p>
+          <h1><span class="h1-name">Vesti</span><br><span class="h1-rest">Feeds <em>&amp;</em> Podcasts</span></h1>
+          <p class="lede">Centralized social networks and mass media are propaganda tools. With Vesti, your information feed is truly yours.</p>
           <div class="actions">
-            <a class="button button-primary" href="releases/0.4.3.apk">Download APK</a>
-            <a class="f-droid-badge" href="https://f-droid.org/packages/co.appreactor.news/">
-              <img src="fdroid-badge.svg" alt="Get it on F-Droid">
+            <a class="button button-primary button-download" href="releases/vesti-beta.apk">
+              <span>Beta Android APK</span>
+              <span class="button-sub">Latest features · self-updating</span>
+            </a>
+            <a class="button button-primary button-download" href="releases/vesti-beta.AppImage" download="vesti-beta.AppImage">
+              <span>Beta Linux AppImage</span>
+              <span class="button-sub">Latest features · self-updating</span>
             </a>
           </div>
         </div>
@@ -40,12 +44,6 @@
         </div>
       </section>
 
-      <section class="nightly">
-        <h2>Try the Nightly Build</h2>
-        <p>You can access all the cutting-edge but unreleased features, and also join our <a href="https://matrix.to/#/#vesti:matrix.org">Matrix Space</a> to connect, help, leave your feedback, and shape the direction of the project.</p>
-        <a class="button button-primary" href="releases/vesti-nightly.apk">Download Nightly APK</a>
-      </section>
-
       <section class="principles" aria-labelledby="principles-title">
         <h2 id="principles-title">Why Vesti</h2>
         <div class="principle-grid">
@@ -55,41 +53,22 @@
         </div>
       </section>
 
-      <section class="recommended-feeds" aria-labelledby="recommended-feeds-title">
-        <h2 id="recommended-feeds-title">Recommended Feeds</h2>
-        <p class="section-lede">A handful of feeds worth subscribing to. Add them to Vesti and skip the algorithm entirely.</p>
-        <ul class="feed-list">
-          <li>
-            <a class="feed-name" href="https://github.com/plenaryapp/awesome-rss-feeds">Awesome RSS feeds</a>
-            <a class="feed-url" href="https://github.com/plenaryapp/awesome-rss-feeds">github.com/plenaryapp/awesome-rss-feeds</a>
-            <p class="feed-desc">A curated list of RSS feeds (and OPML files). The repository contains ~500 feeds and more than 250 news sources across countries.</p>
-          </li>
-          <li>
-            <a class="feed-name" href="https://standardebooks.org/feeds/atom/new-releases">Standard Ebooks New Releases</a>
-            <a class="feed-url" href="https://standardebooks.org/feeds/atom/new-releases">standardebooks.org/feeds/atom/new-releases</a>
-            <p class="feed-desc">The fifteen latest Standard Ebooks, most-recently-released first.</p>
-          </li>
-          <li>
-            <a class="feed-name" href="https://www.scmp.com/rss/91/feed">South China Morning Post</a>
-            <a class="feed-url" href="https://www.scmp.com/rss/91/feed">scmp.com/rss/91/feed</a>
-            <p class="feed-desc">A news feed with beautiful images that translates Asian and Chinese perspectives on world events — a useful counterbalance to BBC and Guardian-style publications.</p>
-          </li>
-          <li>
-            <a class="feed-name" href="https://hnrss.org/frontpage">Hacker News</a>
-            <a class="feed-url" href="https://hnrss.org/frontpage">hnrss.org/frontpage</a>
-            <p class="feed-desc">Random tech-related news with funny comments from the Hacker News community.</p>
-          </li>
-          <li>
-            <a class="feed-name" href="https://mastodon.social/@Mastodon.rss">Mastodon (Official Account)</a>
-            <a class="feed-url" href="https://mastodon.social/@Mastodon.rss">mastodon.social/@Mastodon.rss</a>
-            <p class="feed-desc">Updates from the official Mastodon account on mastodon.social. You can subscribe to any Mastodon account as an RSS feed — something you cannot do with Twitter.</p>
-          </li>
-          <li>
-            <a class="feed-name" href="https://bsky.app/profile/bsky.app/rss">Bluesky (Official Account)</a>
-            <a class="feed-url" href="https://bsky.app/profile/bsky.app/rss">bsky.app/profile/bsky.app/rss</a>
-            <p class="feed-desc">Updates from the official Bluesky account — another solid Twitter alternative with full webfeed support for individual accounts.</p>
-          </li>
-        </ul>
+      <section class="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">FAQ</h2>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Can I request a feature?</summary>
+            <p>Yes. Post it in the <a href="https://matrix.to/#/#vesti:matrix.org">Matrix space</a> — that is where most of the discussion happens and where the maintainer will see it first. If you prefer to write it down formally, you can also open a <a href="https://github.com/bubelov/vesti/issues">GitHub issue</a>.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Where do I report bugs?</summary>
+            <p>The <a href="https://matrix.to/#/#vesti:matrix.org">Matrix space</a> is the fastest way to get a bug looked at. Say what you did, what you expected and what actually happened, and include the app version (Settings → About) and whether you run Android or Linux. A <a href="https://github.com/bubelov/vesti/issues">GitHub issue</a> works as well, and is the better place for long logs or screenshots.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Was the News app on F-Droid renamed to Vesti?</summary>
+            <p>Yes. The F-Droid listing still carries the old name and is severely outdated. The build offered here is a beta of the rewritten app: it installs alongside the old one, so you can try it without giving up the copy you already have.</p>
+          </details>
+        </div>
       </section>
 
       </main>
