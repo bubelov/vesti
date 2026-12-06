@@ -3,6 +3,7 @@ package org.vestifeed.web
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import androidx.sqlite.driver.web.WebWorkerSQLiteDriver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +32,9 @@ fun main() {
                 // wait until the reader comes back to it.
                 isForeground = { !isPageHidden() },
             ).fetchAndWatch()
+        }.onFailure {
+            // Cancellation is the normal way this loop ends.
+            if (it !is CancellationException) println("vesti: preview fetcher stopped: $it")
         }
     }
 

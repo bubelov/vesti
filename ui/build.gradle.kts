@@ -78,3 +78,12 @@ compose.resources {
     publicResClass = false
     packageOfResClass = "org.vestifeed.ui.resources"
 }
+
+compose {
+    dependencyCompatibility {
+        // Coil 3.6.3 is built against skiko 0.150.1 while Compose 1.13 resolves
+        // 0.156.1, and Coil has no release for the newer skiko yet. The skew is
+        // expected (skiko is a Compose implementation detail), so don't flag it.
+        exclude("io.coil-kt.coil3")
+    }
+}

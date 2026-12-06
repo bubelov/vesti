@@ -32,6 +32,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -375,13 +376,19 @@ private fun TextSizeSetting(size: Int, onChange: (Int) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Slider(
+        val textSizeRange = MinBodyTextSize.toFloat()..MaxBodyTextSize.toFloat()
+        // One stop per step between the ends.
+        val textSizeSteps = (MaxBodyTextSize - MinBodyTextSize) / BodyTextSizeStep - 1
+        val sliderState = rememberSliderState(
             value = pending,
+            steps = textSizeSteps,
+            trackRange = textSizeRange,
+        )
+        sliderState.value = pending
+        Slider(
+            state = sliderState,
             onValueChange = { pending = it },
             onValueChangeFinished = { onChange(pending.roundToInt()) },
-            valueRange = MinBodyTextSize.toFloat()..MaxBodyTextSize.toFloat(),
-            // One stop per step between the ends.
-            steps = (MaxBodyTextSize - MinBodyTextSize) / BodyTextSizeStep - 1,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -419,7 +426,7 @@ private fun SettingSwitch(
                 tint = tint,
             )
         },
-        headlineContent = {
+        content = {
             Text(
                 text = label,
                 color = if (enabled) {
@@ -459,7 +466,7 @@ private fun InfoRow(glyph: String, label: String, value: String) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        headlineContent = { Text(label) },
+        content = { Text(label) },
         supportingContent = { Text(value) },
     )
 }
@@ -485,7 +492,7 @@ private fun SettingAction(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        headlineContent = { Text(label) },
+        content = { Text(label) },
         supportingContent = supportingText?.let { { Text(it) } },
         trailingContent = {
             if (busy) {

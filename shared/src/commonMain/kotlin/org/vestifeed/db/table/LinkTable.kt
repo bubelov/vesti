@@ -285,7 +285,8 @@ class LinkTable(private val conn: SQLiteConnection) {
             while (stmt.step()) {
                 // The first row wins: the ordering prefers the newest entry
                 // when old duplicates share a URL.
-                result.getOrPut(stmt.getText(0)) { stmt.getText(1) }
+                val link = stmt.getText(0)
+                if (link !in result) result[link] = stmt.getText(1)
             }
             return result
         }

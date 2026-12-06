@@ -71,7 +71,12 @@ class Database(driver: SQLiteDriver, val path: String) {
                 // A failed migration must not leave the connection open: the
                 // caller gets the error and the next attempt should start from
                 // a clean handle (and, on Windows, the file must be closable).
-                runCatching { conn.close() }
+                // Keep a close failure attached without hiding the original one.
+                try {
+                    conn.close()
+                } catch (closeFailure: Throwable) {
+                    t.addSuppressed(closeFailure)
+                }
                 throw t
             }
 

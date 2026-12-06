@@ -71,6 +71,15 @@ compose.resources {
     packageOfResClass = "org.vestifeed.desktop.resources"
 }
 
+compose {
+    dependencyCompatibility {
+        // Coil 3.6.3 is built against skiko 0.150.1 while Compose 1.13 resolves
+        // 0.156.1, and Coil has no release for the newer skiko yet. The skew is
+        // expected (skiko is a Compose implementation detail), so don't flag it.
+        exclude("io.coil-kt.coil3")
+    }
+}
+
 /*
  * The desktop updater's view of the running build: which version it is and when
  * it was built. The numbers are read from :app rather than repeated here, so an
@@ -90,7 +99,7 @@ private val appVersionCode = Regex("""versionCode\s*=\s*(\d+)""")
 private val desktopBuildInfoDir = layout.buildDirectory.dir("generated/build-info")
 private val desktopBuildTime = providers.gradleProperty("vestiBuildTime").orElse("0")
 
-val writeDesktopBuildInfo by tasks.registering {
+val writeDesktopBuildInfo = tasks.register("writeDesktopBuildInfo") {
     val output = desktopBuildInfoDir.map { it.file("desktop-build.properties") }
     inputs.property("versionName", appVersionName)
     inputs.property("versionCode", appVersionCode)

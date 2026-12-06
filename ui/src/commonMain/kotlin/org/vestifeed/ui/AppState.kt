@@ -219,6 +219,7 @@ class AppState(
         withDb {
             // A server-side delete is best effort; the local rows go either way.
             runCatching { backend(db, userAgent).deleteFeed(feedId) }
+                .onFailure { println("vesti: could not delete the feed on the server: $it") }
             db.transaction {
                 db.link.deleteForFeed(feedId)
                 db.entry.deleteByFeedId(feedId)

@@ -67,14 +67,14 @@ class DesktopVestiPlatform : VestiPlatform {
             if (Desktop.isDesktopSupported()) {
                 Desktop.getDesktop().browse(URI(url))
             }
-        }
+        }.onFailure { println("vesti: could not open $url: $it") }
     }
 
     override fun shareText(text: String) {
         runCatching {
             val selection = StringSelection(text)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
-        }
+        }.onFailure { println("vesti: could not copy to the clipboard: $it") }
     }
 
     override suspend fun cacheAudio(url: String, onProgress: (Double?) -> Unit): String? =
@@ -97,6 +97,7 @@ class DesktopVestiPlatform : VestiPlatform {
     // (position, duration, scrubber) works as it does on Android.
     override fun playAudio(uri: String, title: String, subtitle: String) {
         runCatching { ensureAudioPlayer()?.play(uri) }
+            .onFailure { println("vesti: could not play $uri: $it") }
     }
 
     // With the built-in player disabled, download the enclosure and hand the
@@ -112,11 +113,12 @@ class DesktopVestiPlatform : VestiPlatform {
             if (Desktop.isDesktopSupported()) {
                 Desktop.getDesktop().open(File(uri))
             }
-        }
+        }.onFailure { println("vesti: could not open $uri: $it") }
     }
 
     override fun stopAudio() {
         runCatching { audioPlayer?.stop() }
+            .onFailure { println("vesti: could not stop the audio player: $it") }
     }
 
     // Once Rodio finishes a track it parks just short of the duration and
@@ -132,6 +134,7 @@ class DesktopVestiPlatform : VestiPlatform {
 
     override fun seekAudio(positionMs: Long) {
         runCatching { audioPlayer?.seekTo(positionMs) }
+            .onFailure { println("vesti: could not seek the audio player: $it") }
     }
 }
 

@@ -410,7 +410,7 @@ internal fun FeedRow(
     ListItem(
         modifier = Modifier.clickable(onClick = onOpen),
         leadingContent = { FeedBadge(title = title, unread = unread) },
-        headlineContent = {
+        content = {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         supportingContent = {

@@ -112,7 +112,7 @@ class AndroidUpdateService(
                     Uri.parse("package:${context.packageName}"),
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        }
+        }.onFailure { println("vesti: could not open the install permission settings: $it") }
     }
 
     private companion object {

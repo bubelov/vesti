@@ -3,6 +3,7 @@ package org.vestifeed.app
 import android.app.Application
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,6 +73,10 @@ class App : Application() {
         ogFetcherStarted = true
         scope.launch {
             runCatching { ogFetcher.fetchAndWatch() }
+                .onFailure {
+                    // Cancellation is the normal way this loop ends.
+                    if (it !is CancellationException) println("vesti: preview fetcher stopped: $it")
+                }
         }
     }
 

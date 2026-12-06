@@ -60,7 +60,7 @@ class AndroidVestiPlatform(
     private fun openExternally(uri: Uri) {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
+        }.onFailure { println("vesti: could not open $uri: $it") }
     }
 
     override fun shareText(text: String) {

@@ -34,8 +34,9 @@ kotlin {
             implementation(libs.androidx.sqlite)
             // Multiplatform JSON, the Gson replacement.
             api(libs.kotlinx.serialization.json)
-            // Multiplatform HTTP, the OkHttp replacement.
-            implementation(libs.ktor.client.core)
+            // Multiplatform HTTP, the OkHttp replacement. `api` because public
+            // constructors (OgImageFetcher, Embedded) take a default HttpClient.
+            api(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
             // Multiplatform date/time, the java.time replacement.

@@ -17,6 +17,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -188,7 +189,7 @@ fun PodcastsScreen(state: AppState) {
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
-                                headlineContent = {
+                                content = {
                                     Text(row.entryTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 },
                                 supportingContent = {
@@ -293,14 +294,20 @@ private fun NowPlayingBar(
                     text = formatDuration(dragValue?.toLong() ?: positionMs),
                     style = MaterialTheme.typography.labelSmall,
                 )
+                val position = (dragValue ?: positionMs.toFloat()).coerceIn(0f, max)
+                // Recreated when the duration changes, as the old value-based
+                // Slider was: its state owns the range it snaps within.
+                val sliderState = remember(max) {
+                    SliderState(value = position, trackRange = 0f..max)
+                }
+                sliderState.value = position
                 Slider(
-                    value = (dragValue ?: positionMs.toFloat()).coerceIn(0f, max),
+                    state = sliderState,
                     onValueChange = { dragValue = it },
                     onValueChangeFinished = {
                         dragValue?.let { onSeek(it.toLong()) }
                         dragValue = null
                     },
-                    valueRange = 0f..max,
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 )
                 Text(

@@ -76,7 +76,7 @@ fun TagsScreen(state: AppState) {
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
-                            headlineContent = { Text(tag.name) },
+                            content = { Text(tag.name) },
                         )
                         HorizontalDivider(Modifier.padding(start = 56.dp))
                     }

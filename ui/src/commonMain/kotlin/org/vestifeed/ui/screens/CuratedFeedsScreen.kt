@@ -266,7 +266,7 @@ private fun CollectionRow(collection: CuratedCollection, onClick: () -> Unit) {
                 }
             }
         },
-        headlineContent = {
+        content = {
             Text(collection.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         supportingContent = {
@@ -308,7 +308,7 @@ private fun CuratedFeedRow(
     }
 
     ListItem(
-        headlineContent = {
+        content = {
             Text(feed.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
         },
         supportingContent = {

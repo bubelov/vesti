@@ -2,21 +2,21 @@
 ## Foundation
 # Android Gradle Plugin
 # https://developer.android.com/build/releases/gradle-plugin
-agp = "9.4.1"
+agp = "9.5.3"
 # This project is Kotlin Multiplatform now
 # https://github.com/JetBrains/kotlin/releases
-kotlin = "2.4.20"
+kotlin = "2.5.0"
 # Compose Multiplatform
 # https://github.com/JetBrains/compose-multiplatform/releases
-compose-plugin = "1.13.0-rc01"
+compose-plugin = "1.13.0"
 # Multiplatform back handling; the modern replacement for ui-backhandler's
 # deprecated BackHandler.
 # https://developer.android.com/jetpack/androidx/releases/navigationevent
 navigationevent = "1.1.0"
-# Material3 has its own release train; this is the version the Compose Gradle
-# plugin resolves for org.jetbrains.compose.material3:material3.
+# Material3 used to have its own release train; since 1.13 it ships in step
+# with the Compose plugin, so the two versions stay equal.
 # https://github.com/JetBrains/compose-multiplatform/releases
-compose-material3 = "1.9.0"
+compose-material3 = "1.13.0"
 # Enables suspending functions
 # https://github.com/Kotlin/kotlinx.coroutines/releases
 coroutines = "1.11.0"
@@ -24,10 +24,10 @@ coroutines = "1.11.0"
 ## Multiplatform libraries (the de-JVM'd core)
 # Multiplatform HTTP client, the OkHttp replacement
 # https://ktor.io/
-ktor = "3.6.0"
+ktor = "3.6.2"
 # Multiplatform JSON, the Gson replacement
 # https://github.com/Kotlin/kotlinx.serialization/releases
-kotlinx-serialization = "1.11.0"
+kotlinx-serialization = "1.13.0"
 # Multiplatform date/time, the java.time replacement
 # https://github.com/Kotlin/kotlinx-datetime/releases
 kotlinx-datetime = "0.8.0"
@@ -50,7 +50,7 @@ sqlite = "2.7.1"
 androidx-activity = "1.13.0"
 # Periodic background sync (the Android host schedules it with WorkManager)
 # https://developer.android.com/jetpack/androidx/releases/work
-work = "2.11.2"
+work = "2.12.0"
 # Enables embedded browser
 # https://developer.android.com/jetpack/androidx/releases/browser
 browser = "1.10.0"
@@ -60,7 +60,7 @@ browser = "1.10.0"
 media3 = "1.11.1"
 # Modern HTTP client, used only by the MockWebServer test dependency now.
 # https://github.com/square/okhttp/blob/master/CHANGELOG.md
-okhttp = "5.5.0"
+okhttp = "5.5.1"
 
 # Image loading
 # https://github.com/coil-kt/coil/releases
@@ -97,7 +97,7 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
-kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version = "0.5.0" }
+kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version = "0.6.1" }
 
 # Database
 androidx-sqlite = { module = "androidx.sqlite:sqlite", version.ref = "sqlite" }
