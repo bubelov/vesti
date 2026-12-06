@@ -219,6 +219,12 @@ prepare_appimagetool() {
   printf '%s' "$apprun"
 }
 
+# The WM_CLASS AWT gives the window: the main class with its dots turned into
+# hyphens (XToolkit.getCorrectXIDString). GNOME and KDE match a window to its
+# .desktop entry by this class, so the entries below carry it as StartupWMClass;
+# without that the task list falls back to the class name itself.
+desktop_wm_class="org-vestifeed-desktop-MainKt"
+
 # Wraps the jpackage app image the Compose plugin produces
 # (:desktopApp:createDistributable) in an AppDir and packs it into a
 # single-file AppImage at $1. The app image already carries its own runtime, so
@@ -241,11 +247,64 @@ build_desktop_appimage() {
   cat > "$appdir/AppRun" <<'RUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
+
+# Installs (or refreshes) the user-level .desktop entry and the icon, so the
+# window is matched to a stable entry instead of the AppImage's transient mount
+# (whose path changes on every start and is gone once the app quits). Without
+# it, a launcher pinned from the task bar would point at a file that no longer
+# exists. Rewritten only when it differs, so a moved or replaced AppImage
+# updates its Exec while repeat launches write nothing. Set
+# VESTI_NO_DESKTOP_INTEGRATION=1 to skip it and keep everything inside the
+# mount.
+integrate_desktop_entry() {
+    [ -n "${APPIMAGE:-}" ] || return 0
+    [ "${VESTI_NO_DESKTOP_INTEGRATION:-}" = "1" ] && return 0
+
+    data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+    apps_dir="$data_dir/applications"
+    icon_dir="$data_dir/icons/hicolor/512x512/apps"
+    entry="$apps_dir/vesti.desktop"
+    icon="$icon_dir/vesti.png"
+
+    mkdir -p "$apps_dir" "$icon_dir" 2>/dev/null || return 0
+
+    if [ -f "$APPDIR/Vesti.png" ] && ! cmp -s "$APPDIR/Vesti.png" "$icon"; then
+        cp -f "$APPDIR/Vesti.png" "$icon" 2>/dev/null || :
+    fi
+
+    # Exec values are quoted and backslash-escaped per the desktop entry spec.
+    exec_path="$(printf '%s' "$APPIMAGE" | sed -e 's/[\\"$`]/\\&/g')"
+
+    # Written next to the entry and moved into place, so a concurrent start
+    # never sees a half-written file. The name has no .desktop suffix, which
+    # keeps the shell from picking it up.
+    tmp="$entry.$$"
+    cat > "$tmp" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Vesti
+Comment=RSS and Atom feed reader
+Exec="$exec_path"
+Icon=vesti
+Terminal=false
+Categories=Network;News;
+StartupWMClass=@DESKTOP_WM_CLASS@
+EOF
+    if cmp -s "$tmp" "$entry"; then
+        rm -f "$tmp"
+    else
+        mv -f "$tmp" "$entry" 2>/dev/null || rm -f "$tmp"
+    fi
+}
+
+integrate_desktop_entry
 exec "$HERE/usr/bin/Vesti" "$@"
 RUN
+  # Single source for the WM class: substituted in from desktop_wm_class.
+  sed -i "s/@DESKTOP_WM_CLASS@/$desktop_wm_class/" "$appdir/AppRun"
   chmod +x "$appdir/AppRun"
 
-  cat > "$appdir/Vesti.desktop" <<'DESKTOP'
+  cat > "$appdir/Vesti.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Vesti
@@ -254,11 +313,38 @@ Exec=Vesti
 Icon=Vesti
 Categories=Network;News;
 Terminal=false
-StartupWMClass=Vesti
+StartupWMClass=$desktop_wm_class
 DESKTOP
 
   cp desktopApp/src/commonMain/composeResources/drawable/icon.png "$appdir/Vesti.png"
   ln -sf Vesti.png "$appdir/.DirIcon"
+
+  # The jlink runtime ships no default CDS archive, so every start reads and
+  # verifies the same classes from hundreds of jars again. Dump the base
+  # archive and record what the app loads while it draws its first screen;
+  # sharing them takes a fraction of a second off each launch. The recording
+  # run exits through a dedicated flag (see Main.kt) because the normal close
+  # halts the JVM, which would skip the archive dump. Both steps are
+  # best-effort: without the archive the app still starts, just slower.
+  local runtime_dir="$appdir/usr/lib/runtime"
+  local cds="$appdir/usr/lib/app/vesti.jsa"
+  JAVA_TOOL_OPTIONS="-Xshare:dump" "$appdir/usr/bin/Vesti" >/dev/null 2>&1 || true
+  if [ -f "$runtime_dir/lib/server/classes.jsa" ]; then
+    local cds_home
+    cds_home="$(mktemp -d "${TMPDIR:-/tmp}/vesti-cds-home-XXXXXX")"
+    # A throwaway data directory, so the recording never opens the build
+    # machine's own database or takes its instance lock.
+    XDG_DATA_HOME="$cds_home" JAVA_TOOL_OPTIONS="-XX:ArchiveClassesAtExit=$cds" \
+      "$appdir/usr/bin/Vesti" --exit-after-first-frame >/dev/null 2>&1 || true
+    rm -rf "$cds_home"
+  fi
+  if [ -f "$cds" ]; then
+    # $APPDIR is substituted by the jpackage launcher at run time; it points at
+    # lib/app, the directory the classpath jars and this archive live in.
+    sed -i '/^\[JavaOptions\]$/a java-options=-XX:SharedArchiveFile=$APPDIR/vesti.jsa' \
+      "$appdir/usr/lib/app/Vesti.cfg"
+    echo "Recorded the class-data archive ($(du -h "$cds" | cut -f1))."
+  fi
 
   local appimagetool
   appimagetool="$(prepare_appimagetool)" || return 1

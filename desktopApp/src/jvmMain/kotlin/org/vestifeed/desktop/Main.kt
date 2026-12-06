@@ -1,12 +1,22 @@
 package org.vestifeed.desktop
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -17,10 +27,15 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import java.awt.Frame
 import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
 import java.nio.file.StandardOpenOption
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import javax.swing.UIManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,9 +43,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.skiko.SystemTheme
+import org.jetbrains.skiko.currentSystemTheme
 import org.vestifeed.db.Database
 import org.vestifeed.desktop.resources.Res
 import org.vestifeed.desktop.resources.icon
@@ -45,7 +64,7 @@ private val USER_AGENT = "Vesti/${BUILD_INFO.versionName} (Desktop)"
 // channel were collected, its cleaner would release the lock mid-session.
 private var instanceLock: FileChannel? = null
 
-fun main() {
+fun main(args: Array<String>) {
     // One copy per user, because a second one would open the same SQLite file
     // and the same window. The lock is an OS file lock rather than a PID file:
     // the kernel drops it when the process dies, so a crash can never leave the
@@ -55,17 +74,95 @@ fun main() {
         System.err.println("vesti: another instance is already running")
         exitProcess(0)
     }
-    startUi()
+
+    // AWT paints the window and its panel before Skiko presents the first
+    // Compose frame, and its default background is light. Paint it in the app
+    // background from the start, so that moment does not read as a pale frame.
+    val background = startupBackground()
+    UIManager.put("Panel.background", background.toAwtColor())
+
+    // Open and migrate the database while Compose is still warming up. The
+    // window shows its splash without waiting for the migration, and the full
+    // UI appears once both are ready (see startUi).
+    val database = Database(BundledSQLiteDriver(), databaseFile().absolutePath)
+    val databaseReady = CompletableFuture.runAsync {
+        runCatching { runBlocking { database.connect() } }
+            .onFailure { println("vesti: could not open the database at startup: $it") }
+    }
+
+    startUi(
+        database = database,
+        databaseReady = databaseReady,
+        background = background,
+        exitAfterFirstFrame = EXIT_AFTER_FIRST_FRAME in args,
+    )
 }
 
-// `application` exits the process when the window closes, which is also what
-// releases the instance lock; there is nothing to clean up afterwards.
-private fun startUi() = application {
-    val database = remember { Database(BundledSQLiteDriver(), databaseFile().absolutePath) }
+/**
+ * Exits once the window has drawn its first full composition. The AppImage
+ * build passes this to record a class-data-sharing archive: the run has to end
+ * cleanly for the JVM to dump the classes loaded by the first frame.
+ */
+private const val EXIT_AFTER_FIRST_FRAME = "--exit-after-first-frame"
+
+/** How long to wait for the window manager to report the maximized state. */
+private const val MAXIMIZE_TIMEOUT_NANOS = 800_000_000L
+
+/** How long the splash stays up, even if everything is ready sooner. */
+private const val MINIMUM_SPLASH_MILLIS = 400L
+
+// The background of DarkColors/LightColors in ui/theme/Theme.kt. The splash is
+// painted before the theme exists, so it cannot read them from there.
+private val StartupDark = Color(0xFF121318)
+private val StartupLight = Color(0xFFFBF8FF)
+
+/**
+ * The colour Compose will use for the window background, read before the theme
+ * exists. Skiko's value is the same one Compose's `isSystemInDarkTheme` starts
+ * from, so the AWT pre-paint and the first Compose frame agree.
+ */
+private fun startupBackground(): Color {
+    val dark = runCatching { currentSystemTheme == SystemTheme.DARK }.getOrDefault(false)
+    return if (dark) StartupDark else StartupLight
+}
+
+private fun Color.toAwtColor() = java.awt.Color(red, green, blue)
+
+/**
+ * The window's first frame, drawn while the database, the Compose tree and the
+ * icon fonts are still loading. It deliberately depends on nothing from the app
+ * besides the launcher artwork, so it can reach the surface immediately.
+ */
+@androidx.compose.runtime.Composable
+private fun StartupScreen(background: Color) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(Res.drawable.icon),
+            contentDescription = null,
+            modifier = Modifier.size(192.dp),
+        )
+    }
+}
+
+private fun startUi(
+    database: Database,
+    databaseReady: CompletableFuture<Void>,
+    background: Color,
+    exitAfterFirstFrame: Boolean,
+) = application {
     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
 
     LaunchedEffect(Unit) {
-        scope.launch { runCatching { OgImageFetcher(database, USER_AGENT).fetchAndWatch() } }
+        scope.launch {
+            runCatching { OgImageFetcher(database, USER_AGENT).fetchAndWatch() }
+                .onFailure {
+                    // Cancellation is the normal way this loop ends.
+                    if (it !is CancellationException) println("vesti: preview fetcher stopped: $it")
+                }
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -108,7 +205,12 @@ private fun startUi() = application {
     // way the geometry is saved first.
     val closeApp = {
         persistGeometry(windowState, restoreSize, geometryFile)
-        exitApplication()
+        // Halt rather than let AWT tear the window down: its shutdown hook
+        // un-maximizes the window for a frame (the resize flash on quit) and
+        // Skiko then draws onto an X visual that is already destroyed
+        // (XVisualIDFromVisual). Nothing needs flushing on the way out — SQLite
+        // commits as it goes and the kernel drops the instance lock.
+        Runtime.getRuntime().halt(0)
     }
     val platform = remember { DesktopVestiPlatform() }
     // An update has already spawned its replacement, which waits for this
@@ -125,11 +227,68 @@ private fun startUi() = application {
         icon = painterResource(Res.drawable.icon),
         state = windowState,
     ) {
+        // Before Skiko presents its surface, AWT draws the frame and the panel
+        // behind it. Keep them in the app background, so that moment reads as
+        // the app rather than a light flash.
+        val awtBackground = background.toAwtColor()
+        SideEffect {
+            window.background = awtBackground
+            window.contentPane.background = awtBackground
+            window.contentPane.components.forEach { it.background = awtBackground }
+        }
+
+        // Compose composes its first frame at the window's pre-maximize size,
+        // so drawing before the window manager has maximized the window would
+        // put the splash in the corner of the screen. Hold the content back
+        // until the window reports the maximized state, with a deadline for
+        // window managers that never report it.
+        var windowShown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            val startedAt = System.nanoTime()
+            if (windowState.placement == WindowPlacement.Maximized) {
+                val deadline = startedAt + MAXIMIZE_TIMEOUT_NANOS
+                while (
+                    System.nanoTime() < deadline &&
+                    window.extendedState and Frame.MAXIMIZED_BOTH != Frame.MAXIMIZED_BOTH
+                ) {
+                    delay(10)
+                }
+            }
+            // The database opens in parallel (see main); pick it up before the
+            // full UI composes. A failure or a very slow open is left to
+            // VestiApp's own connect(), which surfaces the error.
+            withContext(Dispatchers.IO) {
+                runCatching { databaseReady.get(10, TimeUnit.SECONDS) }
+            }
+            // Keep the splash up long enough to be a frame rather than a
+            // flicker between the window appearing and the UI composing.
+            val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000
+            if (elapsedMillis < MINIMUM_SPLASH_MILLIS) {
+                delay(MINIMUM_SPLASH_MILLIS - elapsedMillis)
+            }
+            // One frame for the window-manager resize to reach the composition.
+            withFrameNanos { }
+            windowShown = true
+        }
+
+        if (!windowShown) {
+            StartupScreen(background)
+            return@Window
+        }
+
         // Runs once the first composition has been applied — the closest thing
         // to "a window is on screen" this side of the surface can see. It is
         // what `./devtools run` waits for before it returns control (see
         // cmd_run_desktop), so an early failure does not look like a launch.
-        LaunchedEffect(Unit) { println("vesti: first composition committed") }
+        LaunchedEffect(Unit) {
+            println("vesti: first composition committed")
+            if (exitAfterFirstFrame) {
+                // The class-data archive is written on a clean JVM exit, so the
+                // recording run closes through Compose instead of halting.
+                delay(500)
+                exitApplication()
+            }
+        }
 
         // The size a window is *created* with is applied as its content size, so
         // the frame ends up a title bar taller than the saved value; assigning
