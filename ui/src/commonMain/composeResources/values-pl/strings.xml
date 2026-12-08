@@ -26,6 +26,7 @@
     <string name="previous_match">Poprzednie dopasowanie</string>
     <string name="next_match">Następne dopasowanie</string>
     <string name="close_search">Zamknij wyszukiwanie</string>
+    <string name="clear_search">Wyczyść wyszukiwanie</string>
     <string name="type_at_least_3_characters_to_search">Wpisz co najmniej 3 znaki, aby wyszukać</string>
     <string name="no_results">Brak wyników</string>
     <string name="tags">Tagi</string>

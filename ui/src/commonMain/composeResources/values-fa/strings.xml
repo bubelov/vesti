@@ -26,6 +26,7 @@
     <string name="previous_match">مورد قبلی</string>
     <string name="next_match">مورد بعدی</string>
     <string name="close_search">بستن جستجو</string>
+    <string name="clear_search">پاک کردن جستجو</string>
     <string name="type_at_least_3_characters_to_search">برای جستجو حداقل ۳ نویسه وارد کنید</string>
     <string name="no_results">نتیجه‌ای یافت نشد</string>
     <string name="tags">برچسب‌ها</string>

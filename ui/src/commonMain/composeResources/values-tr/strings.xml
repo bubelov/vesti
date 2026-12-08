@@ -26,6 +26,7 @@
     <string name="previous_match">Önceki eşleşme</string>
     <string name="next_match">Sonraki eşleşme</string>
     <string name="close_search">Aramayı kapat</string>
+    <string name="clear_search">Aramayı temizle</string>
     <string name="type_at_least_3_characters_to_search">Aramak için en az 3 karakter yazın</string>
     <string name="no_results">Sonuç yok</string>
     <string name="tags">Etiketler</string>

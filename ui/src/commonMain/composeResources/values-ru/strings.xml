@@ -26,6 +26,7 @@
     <string name="previous_match">Предыдущее совпадение</string>
     <string name="next_match">Следующее совпадение</string>
     <string name="close_search">Закрыть поиск</string>
+    <string name="clear_search">Очистить поиск</string>
     <string name="type_at_least_3_characters_to_search">Введите не менее 3 символов для поиска</string>
     <string name="no_results">Ничего не найдено</string>
     <string name="tags">Метки</string>

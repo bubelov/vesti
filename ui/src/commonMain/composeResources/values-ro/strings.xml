@@ -26,6 +26,7 @@
     <string name="previous_match">Potrivirea anterioară</string>
     <string name="next_match">Potrivirea următoare</string>
     <string name="close_search">Închide căutarea</string>
+    <string name="clear_search">Șterge căutarea</string>
     <string name="type_at_least_3_characters_to_search">Introdu cel puțin 3 caractere pentru a căuta</string>
     <string name="no_results">Niciun rezultat</string>
     <string name="tags">Etichete</string>

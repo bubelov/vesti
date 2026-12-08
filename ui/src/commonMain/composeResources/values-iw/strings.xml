@@ -26,6 +26,7 @@
     <string name="previous_match">ההתאמה הקודמת</string>
     <string name="next_match">ההתאמה הבאה</string>
     <string name="close_search">סגירת החיפוש</string>
+    <string name="clear_search">ניקוי החיפוש</string>
     <string name="type_at_least_3_characters_to_search">יש להקליד לפחות 3 תווים כדי לחפש</string>
     <string name="no_results">אין תוצאות</string>
     <string name="tags">תגיות</string>

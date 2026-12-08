@@ -26,6 +26,7 @@
     <string name="previous_match">Forrige match</string>
     <string name="next_match">Næste match</string>
     <string name="close_search">Luk søgning</string>
+    <string name="clear_search">Ryd søgning</string>
     <string name="type_at_least_3_characters_to_search">Skriv mindst 3 tegn for at søge</string>
     <string name="no_results">Ingen resultater</string>
     <string name="tags">Tags</string>

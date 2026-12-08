@@ -26,6 +26,7 @@
     <string name="previous_match">Попередній збіг</string>
     <string name="next_match">Наступний збіг</string>
     <string name="close_search">Закрити пошук</string>
+    <string name="clear_search">Очистити пошук</string>
     <string name="type_at_least_3_characters_to_search">Введіть щонайменше 3 символи для пошуку</string>
     <string name="no_results">Немає результатів</string>
     <string name="tags">Теги</string>

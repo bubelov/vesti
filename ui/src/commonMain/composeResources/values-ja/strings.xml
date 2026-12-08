@@ -26,6 +26,7 @@
     <string name="previous_match">前の一致</string>
     <string name="next_match">次の一致</string>
     <string name="close_search">検索を閉じる</string>
+    <string name="clear_search">検索をクリア</string>
     <string name="type_at_least_3_characters_to_search">検索するには3文字以上入力してください</string>
     <string name="no_results">結果なし</string>
     <string name="tags">タグ</string>

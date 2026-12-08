@@ -26,6 +26,7 @@
     <string name="previous_match">上一个匹配项</string>
     <string name="next_match">下一个匹配项</string>
     <string name="close_search">关闭搜索</string>
+    <string name="clear_search">清除搜索</string>
     <string name="type_at_least_3_characters_to_search">请输入至少 3 个字符以搜索</string>
     <string name="no_results">无结果</string>
     <string name="tags">标签</string>

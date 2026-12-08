@@ -90,7 +90,7 @@ import org.vestifeed.ui.screens.EntryScreen
 import org.vestifeed.ui.screens.FeedSettingsScreen
 import org.vestifeed.ui.screens.FeedsScreen
 import org.vestifeed.ui.screens.PodcastsScreen
-import org.vestifeed.ui.screens.SearchScreen
+import org.vestifeed.ui.screens.SearchOverlay
 import org.vestifeed.ui.screens.SettingsScreen
 import org.vestifeed.ui.screens.TagsScreen
 import org.vestifeed.ui.screens.UpdateAvailableDialog
@@ -161,18 +161,24 @@ private fun MainScaffold(state: AppState, screen: Screen) {
     // the sync button focus sits in the app bar, so a key handler installed on
     // the list itself would never see the keys again.
     val shortcuts = remember { EntryListShortcuts() }
+    // Search is an overlay rather than a destination: the M3 search view is
+    // modal, and opening a result leaves the list (or feed) underneath it.
+    var searchOpen by remember { mutableStateOf(false) }
     EntryShortcutHost(
-        active = screen is Screen.Entries,
+        // While the search view is up its own dialog layer owns the keyboard;
+        // the list must not keep a preview handler that could eat Space/S/B
+        // from the query field.
+        active = screen is Screen.Entries && !searchOpen,
         focusKey = screen,
         shortcuts = shortcuts,
         modifier = Modifier.fillMaxSize(),
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            topBar = { AppTopBar(state, screen) },
+            topBar = { AppTopBar(state, screen, onSearch = { searchOpen = true }) },
             // The bar switches between the root tabs; a pushed screen (an entry, a
-            // feed's settings, search) is a detour under the back arrow, and giving
-            // it the bar's height buys nothing while it competes with the content.
+            // feed's settings) is a detour under the back arrow, and giving it the
+            // bar's height buys nothing while it competes with the content.
             bottomBar = {
                 if (!state.canGoBack()) BottomBar(state, screen)
             },
@@ -193,7 +199,6 @@ private fun MainScaffold(state: AppState, screen: Screen) {
                     Screen.CuratedFeeds -> CuratedCollectionsScreen(state)
                     is Screen.CuratedCollection -> CuratedCollectionScreen(state, screen.collectionId)
                     is Screen.FeedSettings -> FeedSettingsScreen(state, screen.feedId)
-                    Screen.Search -> SearchScreen(state)
                     Screen.Tags -> TagsScreen(state)
                     Screen.Podcasts -> PodcastsScreen(state)
                     Screen.Settings -> SettingsScreen(state)
@@ -201,6 +206,14 @@ private fun MainScaffold(state: AppState, screen: Screen) {
                     else -> Unit
                 }
             }
+        }
+
+        if (searchOpen) {
+            SearchOverlay(
+                state = state,
+                onDismiss = { searchOpen = false },
+                onOpenEntry = { entryId -> state.navigate(Screen.EntryDetail(entryId)) },
+            )
         }
     }
 }
@@ -253,8 +266,19 @@ internal fun entryListShowsSyncProgress(
     supportsPullToRefresh: Boolean,
 ): Boolean = running && onEntriesScreen && supportsPullToRefresh
 
+/**
+ * Whether the app bar offers the global entry search.
+ *
+ * Only the two aggregate entry tabs — Unread and Saved — get it. A feed's or a
+ * tag's own entry list is filtered already, and the other tabs (feeds, tags,
+ * podcasts, settings) are not entry lists at all.
+ */
+internal fun Screen.showsGlobalSearch(): Boolean =
+    this is Screen.Entries &&
+        (list is EntriesList.Unread || list is EntriesList.Bookmarked)
+
 @Composable
-private fun AppTopBar(state: AppState, screen: Screen) {
+private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
     val running by state.sync.running.collectAsState()
 
     val curatedCollection = (screen as? Screen.CuratedCollection)
@@ -273,7 +297,6 @@ private fun AppTopBar(state: AppState, screen: Screen) {
         is Screen.CuratedCollection -> curatedCollection?.name
             ?: stringResource(Res.string.curated_feeds)
         is Screen.FeedSettings -> stringResource(Res.string.feed_settings)
-        Screen.Search -> stringResource(Res.string.search)
         Screen.Tags -> stringResource(Res.string.tags)
         Screen.Podcasts -> stringResource(Res.string.podcasts)
         Screen.Settings -> stringResource(Res.string.settings)
@@ -355,8 +378,8 @@ private fun AppTopBar(state: AppState, screen: Screen) {
                         )
                     }
                 }
-            } else {
-                IconButton(onClick = { state.navigate(Screen.Search) }) {
+            } else if (screen.showsGlobalSearch()) {
+                IconButton(onClick = onSearch) {
                     MaterialSymbol(MaterialSymbols.Search, contentDescription = stringResource(Res.string.search))
                 }
             }

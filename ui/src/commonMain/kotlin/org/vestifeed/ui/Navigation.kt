@@ -21,8 +21,6 @@ sealed interface Screen {
 
     data class FeedSettings(val feedId: String) : Screen
 
-    data object Search : Screen
-
     /** The Tags tab (shown when `conf.showTagsTab`). */
     data object Tags : Screen
 

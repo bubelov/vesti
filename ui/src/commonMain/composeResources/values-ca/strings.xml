@@ -26,6 +26,7 @@
     <string name="previous_match">Coincidència anterior</string>
     <string name="next_match">Coincidència següent</string>
     <string name="close_search">Tanca la cerca</string>
+    <string name="clear_search">Esborra la cerca</string>
     <string name="type_at_least_3_characters_to_search">Escriu almenys 3 caràcters per cercar</string>
     <string name="no_results">Cap resultat</string>
     <string name="tags">Etiquetes</string>

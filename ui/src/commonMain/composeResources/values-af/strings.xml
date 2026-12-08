@@ -26,6 +26,7 @@
     <string name="previous_match">Vorige passing</string>
     <string name="next_match">Volgende passing</string>
     <string name="close_search">Sluit soektog</string>
+    <string name="clear_search">Maak soektog skoon</string>
     <string name="type_at_least_3_characters_to_search">Tik ten minste 3 karakters om te soek</string>
     <string name="no_results">Geen resultate</string>
     <string name="tags">Etikette</string>

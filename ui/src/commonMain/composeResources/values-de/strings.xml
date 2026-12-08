@@ -26,6 +26,7 @@
     <string name="previous_match">Vorheriger Treffer</string>
     <string name="next_match">Nächster Treffer</string>
     <string name="close_search">Suche schließen</string>
+    <string name="clear_search">Suche löschen</string>
     <string name="type_at_least_3_characters_to_search">Mindestens 3 Zeichen zum Suchen eingeben</string>
     <string name="no_results">Keine Ergebnisse</string>
     <string name="tags">Tags</string>

@@ -26,6 +26,7 @@
     <string name="previous_match">Vorige overeenkomst</string>
     <string name="next_match">Volgende overeenkomst</string>
     <string name="close_search">Zoeken sluiten</string>
+    <string name="clear_search">Zoekopdracht wissen</string>
     <string name="type_at_least_3_characters_to_search">Typ minstens 3 tekens om te zoeken</string>
     <string name="no_results">Geen resultaten</string>
     <string name="tags">Tags</string>

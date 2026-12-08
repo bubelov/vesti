@@ -919,6 +919,9 @@ private fun EntryListCard(
     showMarkRead: Boolean,
 ) {
     val hasImage = row.showImage && row.imageUrl.isNotBlank()
+    // Strip first: an image-only or empty HTML summary is non-blank as markup
+    // but has no text, and showing it would reserve an invisible line.
+    val previewText = if (row.showPreviewText) stripHtml(row.summary) else ""
     // Room for the floating action buttons; one button needs less than two.
     val actionsWidth = when {
         !showActions -> 16.dp
@@ -966,10 +969,10 @@ private fun EntryListCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (row.showPreviewText && row.summary.isNotBlank()) {
+                if (previewText.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = stripHtml(row.summary),
+                        text = previewText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -1024,6 +1027,9 @@ private fun EntryGridCard(
     showMarkRead: Boolean,
 ) {
     val hasImage = row.showImage && row.imageUrl.isNotBlank()
+    // Strip first: an image-only or empty HTML summary is non-blank as markup
+    // but has no text, and showing it would reserve an invisible line.
+    val previewText = if (row.showPreviewText) stripHtml(row.summary) else ""
     // Room for the floating action buttons; one button needs less than two.
     val actionsWidth = when {
         !showActions || hasImage -> 16.dp
@@ -1092,10 +1098,10 @@ private fun EntryGridCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (row.showPreviewText && row.summary.isNotBlank()) {
+                    if (previewText.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = stripHtml(row.summary),
+                            text = previewText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 3,

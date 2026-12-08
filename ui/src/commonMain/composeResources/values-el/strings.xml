@@ -26,6 +26,7 @@
     <string name="previous_match">Προηγούμενη αντιστοίχιση</string>
     <string name="next_match">Επόμενη αντιστοίχιση</string>
     <string name="close_search">Κλείσιμο αναζήτησης</string>
+    <string name="clear_search">Εκκαθάριση αναζήτησης</string>
     <string name="type_at_least_3_characters_to_search">Πληκτρολογήστε τουλάχιστον 3 χαρακτήρες για αναζήτηση</string>
     <string name="no_results">Κανένα αποτέλεσμα</string>
     <string name="tags">Ετικέτες</string>

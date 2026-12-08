@@ -26,6 +26,7 @@
     <string name="previous_match">Coincidencia anterior</string>
     <string name="next_match">Coincidencia siguiente</string>
     <string name="close_search">Cerrar búsqueda</string>
+    <string name="clear_search">Borrar búsqueda</string>
     <string name="type_at_least_3_characters_to_search">Escribe al menos 3 caracteres para buscar</string>
     <string name="no_results">Sin resultados</string>
     <string name="tags">Etiquetas</string>

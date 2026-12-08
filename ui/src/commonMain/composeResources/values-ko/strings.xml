@@ -26,6 +26,7 @@
     <string name="previous_match">이전 일치</string>
     <string name="next_match">다음 일치</string>
     <string name="close_search">검색 닫기</string>
+    <string name="clear_search">검색 지우기</string>
     <string name="type_at_least_3_characters_to_search">검색하려면 3자 이상 입력하세요</string>
     <string name="no_results">결과 없음</string>
     <string name="tags">태그</string>

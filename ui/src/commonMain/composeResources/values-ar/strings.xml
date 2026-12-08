@@ -26,6 +26,7 @@
     <string name="previous_match">التطابق السابق</string>
     <string name="next_match">التطابق التالي</string>
     <string name="close_search">إغلاق البحث</string>
+    <string name="clear_search">مسح البحث</string>
     <string name="type_at_least_3_characters_to_search">اكتب 3 أحرف على الأقل للبحث</string>
     <string name="no_results">لا توجد نتائج</string>
     <string name="tags">الوسوم</string>

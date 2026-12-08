@@ -26,6 +26,7 @@
     <string name="previous_match">Föregående träff</string>
     <string name="next_match">Nästa träff</string>
     <string name="close_search">Stäng sökningen</string>
+    <string name="clear_search">Rensa sökningen</string>
     <string name="type_at_least_3_characters_to_search">Skriv minst 3 tecken för att söka</string>
     <string name="no_results">Inga resultat</string>
     <string name="tags">Taggar</string>

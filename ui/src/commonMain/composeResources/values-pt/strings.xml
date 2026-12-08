@@ -26,6 +26,7 @@
     <string name="previous_match">Correspondência anterior</string>
     <string name="next_match">Próxima correspondência</string>
     <string name="close_search">Fechar busca</string>
+    <string name="clear_search">Limpar busca</string>
     <string name="type_at_least_3_characters_to_search">Digite pelo menos 3 caracteres para buscar</string>
     <string name="no_results">Nenhum resultado</string>
     <string name="tags">Tags</string>

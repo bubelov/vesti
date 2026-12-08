@@ -26,6 +26,7 @@
     <string name="previous_match">Edellinen osuma</string>
     <string name="next_match">Seuraava osuma</string>
     <string name="close_search">Sulje haku</string>
+    <string name="clear_search">Tyhjennä haku</string>
     <string name="type_at_least_3_characters_to_search">Kirjoita vähintään 3 merkkiä hakeaksesi</string>
     <string name="no_results">Ei tuloksia</string>
     <string name="tags">Tunnisteet</string>

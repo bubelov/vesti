@@ -26,6 +26,7 @@
     <string name="previous_match">Corrispondenza precedente</string>
     <string name="next_match">Corrispondenza successiva</string>
     <string name="close_search">Chiudi la ricerca</string>
+    <string name="clear_search">Cancella la ricerca</string>
     <string name="type_at_least_3_characters_to_search">Digita almeno 3 caratteri per cercare</string>
     <string name="no_results">Nessun risultato</string>
     <string name="tags">Etichette</string>

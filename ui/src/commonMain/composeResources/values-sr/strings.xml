@@ -26,6 +26,7 @@
     <string name="previous_match">Претходно поклапање</string>
     <string name="next_match">Следеће поклапање</string>
     <string name="close_search">Затвори претрагу</string>
+    <string name="clear_search">Обриши претрагу</string>
     <string name="type_at_least_3_characters_to_search">Унесите најмање 3 знака за претрагу</string>
     <string name="no_results">Нема резултата</string>
     <string name="tags">Ознаке</string>
