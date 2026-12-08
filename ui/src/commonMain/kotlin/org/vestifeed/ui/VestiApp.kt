@@ -322,22 +322,13 @@ private fun AppTopBar(state: AppState, screen: Screen) {
                 supportsPullToRefresh = state.platform.supportsPullToRefresh,
             )
             if ((screen is Screen.Entries || screen is Screen.DbStats) && !progressOnScreen) {
-                IconButton(
+                SyncAction(
+                    running = running,
                     onClick = {
                         state.sync.clearError()
                         state.sync.runInBackground(SyncReason.User)
                     },
-                    enabled = !running,
-                ) {
-                    if (running) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        MaterialSymbol(MaterialSymbols.Sync, contentDescription = stringResource(Res.string.sync))
-                    }
-                }
+                )
             }
             if (screen is Screen.EntryDetail) {
                 IconButton(onClick = { state.toggleEntryBookmark(screen.entryId) }) {
@@ -454,6 +445,36 @@ private fun AppTopBar(state: AppState, screen: Screen) {
             }
         },
     )
+}
+
+/**
+ * The app bar's sync action.
+ *
+ * It stays enabled — and therefore focusable — while a run is under way, and a
+ * click during a run is ignored instead. Disabling the focused button drops
+ * keyboard focus out of [EntryShortcutHost], which silently kills the list's
+ * Space/S/B shortcuts after every update until something inside the list is
+ * clicked again. The spinner still shows that the run is in progress.
+ */
+@Composable
+internal fun SyncAction(
+    running: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = { if (!running) onClick() },
+        modifier = modifier,
+    ) {
+        if (running) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+            )
+        } else {
+            MaterialSymbol(MaterialSymbols.Sync, contentDescription = stringResource(Res.string.sync))
+        }
+    }
 }
 
 @Composable
