@@ -63,11 +63,17 @@ class DesktopVestiPlatform : VestiPlatform {
     // Desktop has no in-app browser, so the flag is ignored and links always go
     // to the system browser.
     override fun openUrl(url: String, useBuiltInBrowser: Boolean) {
-        runCatching {
+        val opened = runCatching {
             if (Desktop.isDesktopSupported()) {
                 Desktop.getDesktop().browse(URI(url))
+                true
+            } else {
+                false
             }
-        }.onFailure { println("vesti: could not open $url: $it") }
+        }.onFailure { println("vesti: could not open $url: $it") }.getOrDefault(false)
+        // Wayland hands the focus to the launcher, not the browser (see
+        // BrowserWindow.kt), so bring the browser's window forward.
+        if (opened) raiseBrowserWindow()
     }
 
     override fun shareText(text: String) {

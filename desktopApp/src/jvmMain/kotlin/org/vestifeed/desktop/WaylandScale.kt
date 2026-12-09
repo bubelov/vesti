@@ -1,6 +1,5 @@
 package org.vestifeed.desktop
 
-import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.floatOrNull
@@ -70,17 +69,3 @@ private fun waylandInfoScale(): Float? {
     if (logicalWidth <= 0) return null
     return (modeWidth.toFloat() / logicalWidth).takeIf { it in 1.01f..4f }
 }
-
-/** Runs a query command, returning its output, or null if it is missing or fails. */
-private fun runCommand(vararg command: String): String? = runCatching {
-    val process = ProcessBuilder(*command).redirectErrorStream(true).start()
-    val output = process.inputStream.bufferedReader().use { it.readText() }
-    if (!process.waitFor(2, TimeUnit.SECONDS)) {
-        process.destroyForcibly()
-        null
-    } else if (process.exitValue() == 0) {
-        output
-    } else {
-        null
-    }
-}.getOrNull()
