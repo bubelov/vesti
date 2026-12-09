@@ -11,6 +11,10 @@ class WebVestiPlatform : VestiPlatform {
     // sync to schedule; the setting is shown disabled.
     override val supportsBackgroundSync: Boolean = false
 
+    // The fetch service is not same-origin, and the browser's request would be
+    // blocked by CORS rather than answered, so the reader hides the action.
+    override val supportsFullTextFetch: Boolean = false
+
     // The browser host has no separate in-app browser; always open a new tab.
     override fun openUrl(url: String, useBuiltInBrowser: Boolean) {
         openUrlJs(url)

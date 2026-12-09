@@ -31,7 +31,8 @@ class ConfTable(private val conn: SQLiteConnection) {
                 entries_view TEXT NOT NULL DEFAULT 'cards',
                 language TEXT,
                 last_sync_at TEXT,
-                last_prune_at TEXT
+                last_prune_at TEXT,
+                deepseek_api_key TEXT
             ) STRICT;
         """
 
@@ -126,6 +127,10 @@ class ConfTable(private val conn: SQLiteConnection) {
         // server, or null when it has never run. Used to schedule the prune at
         // most once a day.
         val lastPruneAt: String? = null,
+        // The reader's own DeepSeek API key, used by the experimental actions in
+        // the entry reader. Null until one is entered, which is also what hides
+        // those actions.
+        val deepSeekApiKey: String? = null,
     ) {
         /**
          * Whether the selected backend has everything it needs to sync.
@@ -166,13 +171,14 @@ class ConfTable(private val conn: SQLiteConnection) {
         language = getTextOrNull(17),
         lastSyncAt = getTextOrNull(18),
         lastPruneAt = getTextOrNull(19),
+        deepSeekApiKey = getTextOrNull(20),
     )
 
     suspend fun insert(conf: Conf) {
         conn.prepare(
             """
-            INSERT OR REPLACE INTO conf (backend, miniflux_url, miniflux_token, minifluxIncrementalSyncTimestamp, show_preview_images, crop_preview_images, sync_on_startup, sync_in_background, background_sync_interval_millis, use_built_in_browser, show_preview_text, entry_body_font_size, show_author_name, use_built_in_audio_player, show_tags_tab, show_podcasts_tab, entries_view, language, last_sync_at, last_prune_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            INSERT OR REPLACE INTO conf (backend, miniflux_url, miniflux_token, minifluxIncrementalSyncTimestamp, show_preview_images, crop_preview_images, sync_on_startup, sync_in_background, background_sync_interval_millis, use_built_in_browser, show_preview_text, entry_body_font_size, show_author_name, use_built_in_audio_player, show_tags_tab, show_podcasts_tab, entries_view, language, last_sync_at, last_prune_at, deepseek_api_key)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """
         ).use { stmt ->
             stmt.bindTextOrNull(1, conf.backend?.name?.lowercase())
@@ -195,6 +201,7 @@ class ConfTable(private val conn: SQLiteConnection) {
             stmt.bindTextOrNull(18, conf.language)
             stmt.bindTextOrNull(19, conf.lastSyncAt)
             stmt.bindTextOrNull(20, conf.lastPruneAt)
+            stmt.bindTextOrNull(21, conf.deepSeekApiKey)
             stmt.step()
         }
     }
@@ -202,7 +209,7 @@ class ConfTable(private val conn: SQLiteConnection) {
     suspend fun select(): Conf {
         conn.prepare(
             """
-            SELECT backend, miniflux_url, miniflux_token, minifluxIncrementalSyncTimestamp, show_preview_images, crop_preview_images, sync_on_startup, sync_in_background, background_sync_interval_millis, use_built_in_browser, show_preview_text, entry_body_font_size, show_author_name, use_built_in_audio_player, show_tags_tab, show_podcasts_tab, entries_view, language, last_sync_at, last_prune_at
+            SELECT backend, miniflux_url, miniflux_token, minifluxIncrementalSyncTimestamp, show_preview_images, crop_preview_images, sync_on_startup, sync_in_background, background_sync_interval_millis, use_built_in_browser, show_preview_text, entry_body_font_size, show_author_name, use_built_in_audio_player, show_tags_tab, show_podcasts_tab, entries_view, language, last_sync_at, last_prune_at, deepseek_api_key
             FROM conf
             """
         ).use { stmt ->

@@ -65,6 +65,13 @@ interface VestiPlatform {
     val supportsHardwareKeyboard: Boolean get() = false
 
     /**
+     * Whether the host can call the full-text fetch service itself. True where
+     * the app makes its own HTTPS requests; the browser would call the service
+     * from a foreign origin, which CORS blocks, so there it hides the action.
+     */
+    val supportsFullTextFetch: Boolean get() = true
+
+    /**
      * Opens [url] in a browser. When [useBuiltInBrowser] is true the host uses
      * its in-app browser (an Android Custom Tab); otherwise it hands the link to
      * the system browser. Hosts without an in-app browser ignore the flag.

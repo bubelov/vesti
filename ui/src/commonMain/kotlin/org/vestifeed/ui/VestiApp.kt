@@ -60,12 +60,16 @@ import org.vestifeed.ui.resources.export_opml
 import org.vestifeed.ui.resources.feed
 import org.vestifeed.ui.resources.feed_settings
 import org.vestifeed.ui.resources.feeds
+import org.vestifeed.ui.resources.fetch_full_post
+import org.vestifeed.ui.resources.fetching_full_post
 import org.vestifeed.ui.resources.import_opml
 import org.vestifeed.ui.resources.mark_as_read
 import org.vestifeed.ui.resources.mark_as_unread
 import org.vestifeed.ui.resources.more_options
 import org.vestifeed.ui.resources.open_in_browser
 import org.vestifeed.ui.resources.podcasts
+import org.vestifeed.ui.resources.prepare_report
+import org.vestifeed.ui.resources.preparing_report
 import org.vestifeed.ui.resources.remove_bookmark
 import org.vestifeed.ui.resources.saved
 import org.vestifeed.ui.resources.saved_n
@@ -404,6 +408,47 @@ private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
                                 state.openEntryInBrowser(screen.entryId)
                             },
                         )
+                        // The experimental AI actions need both a host that can
+                        // call the service and a key to pay for it; without
+                        // either they are not offered.
+                        if (state.platform.supportsFullTextFetch && state.hasDeepSeekKey) {
+                            // Experimental: replaces the feed's body with the
+                            // page's own text, read by the fetch service.
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (state.entryFullTextLoading) {
+                                            stringResource(Res.string.fetching_full_post)
+                                        } else {
+                                            stringResource(Res.string.fetch_full_post)
+                                        },
+                                    )
+                                },
+                                enabled = state.entryHref != null && !state.entryFullTextLoading,
+                                onClick = {
+                                    menuExpanded = false
+                                    state.fetchEntryFullText()
+                                },
+                            )
+                            // Experimental: researches the topic and writes an
+                            // executive summary of it. Takes a minute.
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (state.entryReportLoading) {
+                                            stringResource(Res.string.preparing_report)
+                                        } else {
+                                            stringResource(Res.string.prepare_report)
+                                        },
+                                    )
+                                },
+                                enabled = state.entryTitle.isNotBlank() && !state.entryReportLoading,
+                                onClick = {
+                                    menuExpanded = false
+                                    state.prepareEntryReport()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.share)) },
                             onClick = {

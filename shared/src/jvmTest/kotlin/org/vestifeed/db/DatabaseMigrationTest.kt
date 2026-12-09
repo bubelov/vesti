@@ -62,6 +62,16 @@ class DatabaseMigrationTest {
         ) STRICT;
     """.trimIndent()
 
+    /**
+     * The `conf` table as it looked up to v18. A test that starts an older
+     * database must not begin with the newest column already present, or the
+     * v18→v19 ALTER adds it twice.
+     */
+    private fun SQLiteConnection.confSchemaBeforeV19() {
+        execSQL(ConfTable.SCHEMA)
+        execSQL("ALTER TABLE conf DROP COLUMN deepseek_api_key;")
+    }
+
     @Test
     fun migrate_v1ToV2_addsEntryBodyFontSizeColumn() = runBlocking<Unit> {
         val driver = BundledSQLiteDriver()
@@ -698,7 +708,7 @@ class DatabaseMigrationTest {
             conn.execSQL(FEED_SCHEMA_V16)
             conn.execSQL(EntryTable.SCHEMA)
             conn.execSQL(LinkTable.SCHEMA)
-            conn.execSQL(ConfTable.SCHEMA)
+            conn.confSchemaBeforeV19()
             conn.execSQL(TagTable.SCHEMA)
             conn.execSQL(FeedTagTable.SCHEMA)
             // v14's schema is exactly this, minus the index v15 adds.
@@ -724,7 +734,7 @@ class DatabaseMigrationTest {
             conn.execSQL(FEED_SCHEMA_V16)
             conn.execSQL(EntryTable.SCHEMA)
             conn.execSQL(LinkTable.SCHEMA)
-            conn.execSQL(ConfTable.SCHEMA)
+            conn.confSchemaBeforeV19()
             conn.execSQL(TagTable.SCHEMA)
             conn.execSQL(FeedTagTable.SCHEMA)
             // v15's schema is exactly this, plus the unread-by-feed index.
@@ -753,7 +763,7 @@ class DatabaseMigrationTest {
             conn.execSQL(FEED_SCHEMA_V16)
             conn.execSQL(EntryTable.SCHEMA)
             conn.execSQL(LinkTable.SCHEMA)
-            conn.execSQL(ConfTable.SCHEMA)
+            conn.confSchemaBeforeV19()
             conn.execSQL(TagTable.SCHEMA)
             conn.execSQL(FeedTagTable.SCHEMA)
             conn.execSQL(EntryTable.UNREAD_INDEX)
@@ -796,7 +806,7 @@ class DatabaseMigrationTest {
             conn.execSQL(FeedTable.SCHEMA)
             conn.execSQL(EntryTable.SCHEMA)
             conn.execSQL(LinkTable.SCHEMA)
-            conn.execSQL(ConfTable.SCHEMA)
+            conn.confSchemaBeforeV19()
             conn.execSQL(TagTable.SCHEMA)
             conn.execSQL(FeedTagTable.SCHEMA)
             conn.execSQL(EntryTable.UNREAD_INDEX)
@@ -866,6 +876,37 @@ class DatabaseMigrationTest {
         assertEquals("7", db.link.selectByFeedId("7").single().feedId)
     }
 
+    /**
+     * v19 adds the per-user DeepSeek key that the reader's experimental AI
+     * actions spend. Null until one is entered, which is also what keeps those
+     * actions hidden.
+     */
+    @Test
+    fun migrate_v18ToV19_addsTheApiKeyColumn() = runBlocking<Unit> {
+        val driver = BundledSQLiteDriver()
+        driver.open(dbFile.absolutePath).use { conn ->
+            conn.execSQL(FeedTable.SCHEMA)
+            conn.execSQL(EntryTable.SCHEMA)
+            conn.execSQL(LinkTable.SCHEMA)
+            conn.confSchemaBeforeV19()
+            conn.execSQL(TagTable.SCHEMA)
+            conn.execSQL(FeedTagTable.SCHEMA)
+            conn.execSQL(EntryTable.UNREAD_INDEX)
+            conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
+            conn.execSQL("PRAGMA user_version=18;")
+        }
+
+        assertFalse(hasColumn("conf", "deepseek_api_key"))
+
+        val db = Database(driver, dbFile.absolutePath)
+        db.connect()
+
+        assertTrue(hasColumn("conf", "deepseek_api_key"))
+        assertNull(db.conf.select().deepSeekApiKey)
+        db.conf.update { it.copy(deepSeekApiKey = "sk-test") }
+        assertEquals("sk-test", db.conf.select().deepSeekApiKey)
+    }
+
     @Test
     fun freshDatabase_createsTheUnreadIndex() = runBlocking<Unit> {
         val db = Database(BundledSQLiteDriver(), dbFile.absolutePath)
@@ -873,7 +914,7 @@ class DatabaseMigrationTest {
 
         assertEquals(1, countIndexes("index_entry_unread_by_feed"))
         assertEquals(1, countIndexes("index_entry_unread_list"))
-        assertEquals(18, db.readStats().version)
+        assertEquals(19, db.readStats().version)
     }
 
     /**
@@ -891,7 +932,7 @@ class DatabaseMigrationTest {
             conn.execSQL(FeedTable.SCHEMA)
             conn.execSQL(EntryTable.SCHEMA)
             conn.execSQL(LinkTable.SCHEMA)
-            conn.execSQL(ConfTable.SCHEMA)
+            conn.confSchemaBeforeV19()
             conn.execSQL(TagTable.SCHEMA)
             conn.execSQL(FeedTagTable.SCHEMA)
             conn.execSQL(EntryTable.UNREAD_INDEX)

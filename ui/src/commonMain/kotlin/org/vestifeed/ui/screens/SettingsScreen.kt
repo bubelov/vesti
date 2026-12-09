@@ -22,10 +22,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -34,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,9 +46,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.vestifeed.db.table.ConfTable
 import org.vestifeed.ui.AppState
@@ -56,15 +62,20 @@ import org.vestifeed.ui.icons.MaterialSymbols
 import org.vestifeed.ui.resources.Res
 import org.vestifeed.ui.resources.about
 import org.vestifeed.ui.resources.account
+import org.vestifeed.ui.resources.ai
 import org.vestifeed.ui.resources.backend
 import org.vestifeed.ui.resources.cards
 import org.vestifeed.ui.resources.check_for_updates
 import org.vestifeed.ui.resources.crop_feed_images
 import org.vestifeed.ui.resources.data
 import org.vestifeed.ui.resources.database_statistics
+import org.vestifeed.ui.resources.deepseek_api_key
+import org.vestifeed.ui.resources.deepseek_api_key_description
+import org.vestifeed.ui.resources.deepseek_api_key_hint
 import org.vestifeed.ui.resources.entry_layout
 import org.vestifeed.ui.resources.fetch_news_in_background
 import org.vestifeed.ui.resources.fetch_news_on_startup
+import org.vestifeed.ui.resources.hide_api_key
 import org.vestifeed.ui.resources.language
 import org.vestifeed.ui.resources.list
 import org.vestifeed.ui.resources.log_out
@@ -74,6 +85,7 @@ import org.vestifeed.ui.resources.not_available_on_this_platform
 import org.vestifeed.ui.resources.not_configured
 import org.vestifeed.ui.resources.reader_text_size
 import org.vestifeed.ui.resources.reading
+import org.vestifeed.ui.resources.show_api_key
 import org.vestifeed.ui.resources.show_author_name
 import org.vestifeed.ui.resources.show_feed_images
 import org.vestifeed.ui.resources.show_podcasts_tab
@@ -203,6 +215,19 @@ fun SettingsScreen(state: AppState) {
                     label = stringResource(Res.string.show_podcasts_tab),
                     checked = state.conf.showPodcastsTab,
                 ) { state.updateConf { conf -> conf.copy(showPodcastsTab = it) } }
+            }
+
+            if (state.platform.supportsFullTextFetch) {
+                SettingsSection(stringResource(Res.string.ai)) {
+                    ApiKeySetting(
+                        key = state.conf.deepSeekApiKey.orEmpty(),
+                        onKeyChange = { key ->
+                            state.updateConf { conf ->
+                                conf.copy(deepSeekApiKey = key.ifBlank { null })
+                            }
+                        },
+                    )
+                }
             }
 
             SettingsSection(stringResource(Res.string.account)) {
@@ -390,6 +415,85 @@ private fun TextSizeSetting(size: Int, onChange: (Int) -> Unit) {
             onValueChange = { pending = it },
             onValueChangeFinished = { onChange(pending.roundToInt()) },
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** How long typing may pause before the API key is written to the database. */
+private const val ApiKeySaveDelayMillis = 600L
+
+/**
+ * The reader's DeepSeek API key. Typing is held here and written once it pauses:
+ * a database write per keystroke would rewrite the whole configuration row and
+ * push a new value under the cursor on every letter.
+ */
+@Composable
+private fun ApiKeySetting(key: String, onKeyChange: (String) -> Unit) {
+    var text by remember { mutableStateOf(key) }
+    // The value last handed to the caller, so the field does not read its own
+    // write back as a new edit and save again forever.
+    var saved by remember { mutableStateOf(key) }
+    var visible by remember { mutableStateOf(false) }
+
+    // An external change (signing out clears the configuration) wins over the
+    // text sitting in the field.
+    LaunchedEffect(key) {
+        if (key != saved) {
+            saved = key
+            text = key
+        }
+    }
+    LaunchedEffect(text) {
+        val next = text.trim()
+        if (next == saved) return@LaunchedEffect
+        delay(ApiKeySaveDelayMillis)
+        saved = next
+        onKeyChange(next)
+    }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text(stringResource(Res.string.deepseek_api_key)) },
+            placeholder = { Text(stringResource(Res.string.deepseek_api_key_hint)) },
+            singleLine = true,
+            leadingIcon = {
+                MaterialSymbol(
+                    glyph = MaterialSymbols.Memory,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            visualTransformation = if (visible) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            trailingIcon = {
+                IconButton(onClick = { visible = !visible }) {
+                    MaterialSymbol(
+                        glyph = if (visible) {
+                            MaterialSymbols.VisibilityOff
+                        } else {
+                            MaterialSymbols.Visibility
+                        },
+                        contentDescription = stringResource(
+                            if (visible) Res.string.hide_api_key else Res.string.show_api_key,
+                        ),
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // The field's own supporting slot pads the text inwards from its
+        // border; as a plain line under the field it lines up with the border
+        // instead, like the card's other supporting text.
+        Text(
+            text = stringResource(Res.string.deepseek_api_key_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

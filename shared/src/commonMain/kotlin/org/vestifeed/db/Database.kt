@@ -120,8 +120,10 @@ class Database(driver: SQLiteDriver, val path: String) {
             conn.execSQL(FeedTagTable.SCHEMA)
             conn.execSQL(EntryTable.UNREAD_INDEX)
             conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
-            conn.execSQL("PRAGMA user_version=18;")
-            version = 18
+            // A fresh database is created with the current schema, so it starts
+            // at the latest version rather than walking the migration chain.
+            conn.execSQL("PRAGMA user_version=19;")
+            version = 19
         }
 
         if (version == 1) {
@@ -261,6 +263,15 @@ class Database(driver: SQLiteDriver, val path: String) {
             rekeyEmbeddedFeedsBySelfLink(conn)
             conn.execSQL("PRAGMA user_version=18;")
             version = 18
+        }
+
+        if (version == 18) {
+            // The reader's own DeepSeek API key, entered in settings. Null
+            // until then, which is what keeps the experimental AI actions
+            // hidden.
+            conn.execSQL("ALTER TABLE conf ADD COLUMN deepseek_api_key TEXT;")
+            conn.execSQL("PRAGMA user_version=19;")
+            version = 19
         }
     }
 

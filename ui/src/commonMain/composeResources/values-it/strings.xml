@@ -20,6 +20,19 @@
     <string name="show_feed_images">Mostra le immagini di anteprima</string>
     <string name="share">Condividi</string>
     <string name="open_in_browser">Apri nel browser</string>
+    <string name="fetch_full_post">Recupera l'articolo completo (sperimentale)</string>
+    <string name="fetching_full_post">Recupero dell'articolo completo…</string>
+    <string name="could_not_fetch_full_post">Impossibile recuperare l'articolo completo: %1$s</string>
+    <string name="prepare_report">Prepara un rapporto (sperimentale)</string>
+    <string name="preparing_report">Preparazione del rapporto…</string>
+    <string name="could_not_prepare_report">Impossibile preparare il rapporto: %1$s</string>
+    <string name="report_sources">Fonti</string>
+    <string name="ai">IA</string>
+    <string name="deepseek_api_key">Chiave API DeepSeek</string>
+    <string name="deepseek_api_key_hint">sk-…</string>
+    <string name="deepseek_api_key_description">Attiva le azioni sperimentali di testo completo e rapporto del lettore. Salvata solo su questo dispositivo.</string>
+    <string name="show_api_key">Mostra chiave</string>
+    <string name="hide_api_key">Nascondi chiave</string>
     <string name="search">Ricerca</string>
     <string name="find_in_page">Cerca nella pagina</string>
     <string name="find_match_n_of_n">%1$d / %2$d</string>
@@ -32,7 +45,7 @@
     <string name="tags">Etichette</string>
     <string name="tag">Etichetta</string>
     <string name="you_have_no_tags">Non hai etichette</string>
-    <string name="fetch_news_on_startup">Aggiorna le notizie all\'avvio</string>
+    <string name="fetch_news_on_startup">Aggiorna le notizie all'avvio</string>
     <string name="open_entries_in_browser">Apri gli articoli nel browser</string>
     <string name="fetch_news_in_background">Sincronizza in background</string>
     <string name="sync">Sincronizza</string>
@@ -46,7 +59,7 @@
     <string name="show_tags_tab">Mostra la scheda Etichette</string>
     <string name="tag_has_no_unread_entries">Nessun articolo in questa etichetta</string>
     <string name="show_preview_text">Mostra il testo di anteprima</string>
-    <string name="show_author_name">Mostra il nome dell\'autore</string>
+    <string name="show_author_name">Mostra il nome dell'autore</string>
     <string name="podcasts">Podcast</string>
     <string name="show_podcasts_tab">Mostra la scheda Podcast</string>
     <string name="you_have_no_podcasts">Non hai podcast</string>
@@ -66,7 +79,7 @@
     <string name="curated_feeds">Fonti curate</string>
     <string name="feed_settings">Impostazioni della fonte</string>
     <string name="back">Indietro</string>
-    <string name="search_entry">Cerca nell\'articolo</string>
+    <string name="search_entry">Cerca nell'articolo</string>
     <string name="more_options">Altre opzioni</string>
     <string name="mark_as_read">Segna come letto</string>
     <string name="mark_as_unread">Segna come non letto</string>
@@ -77,7 +90,7 @@
     <string name="save">Salva</string>
     <string name="you_are_up_to_date">Sei aggiornato</string>
     <string name="could_not_check_for_updates">Impossibile verificare la presenza di aggiornamenti</string>
-    <string name="could_not_install_update">Impossibile installare l\'aggiornamento</string>
+    <string name="could_not_install_update">Impossibile installare l'aggiornamento</string>
     <string name="allow_vesti_to_install_updates">Consenti a Vesti di installare gli aggiornamenti, poi tocca di nuovo Aggiorna</string>
     <string name="sync_failed">Sincronizzazione non riuscita: %1$s</string>
     <string name="empty_unread_description">Vai alla scheda Fonti per aggiungere una fonte tramite URL, oppure inizia con qualche scelta dalla raccolta Awesome RSS Feeds.</string>
@@ -89,7 +102,7 @@
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Integrato</string>
     <string name="miniflux_url">URL Miniflux</string>
-    <string name="enter_miniflux_server_url">Inserisci l\'URL del tuo server Miniflux</string>
+    <string name="enter_miniflux_server_url">Inserisci l'URL del tuo server Miniflux</string>
     <string name="enter_miniflux_api_token">Inserisci il tuo token API Miniflux</string>
     <string name="hide_password">Nascondi la password</string>
     <string name="show_password">Mostra la password</string>
@@ -97,9 +110,9 @@
     <string name="sign_in">Accedi</string>
     <string name="continue_label">Continua</string>
     <string name="embedded_mode_experimental">La modalità integrata è sperimentale</string>
-    <string name="embedded_mode_warning_body">I tuoi dati potrebbero non sopravvivere agli aggiornamenti dell\'app. Esegui regolarmente il backup delle tue fonti esportandole in formato OPML.</string>
+    <string name="embedded_mode_warning_body">I tuoi dati potrebbero non sopravvivere agli aggiornamenti dell'app. Esegui regolarmente il backup delle tue fonti esportandole in formato OPML.</string>
     <string name="title">Titolo</string>
-    <string name="follow_global">Segui l\'impostazione globale</string>
+    <string name="follow_global">Segui l'impostazione globale</string>
     <string name="export_settings">Esporta le impostazioni</string>
     <string name="delete_feed">Elimina la fonte</string>
     <string name="added_feed">%1$s aggiunta</string>
@@ -132,7 +145,7 @@
     <string name="language">Lingua</string>
     <string name="system_default">Predefinito di sistema</string>
     <string name="update_available">Aggiornamento disponibile</string>
-    <string name="update_ready_to_install">Vesti %1$s è pronto per l\'installazione.</string>
+    <string name="update_ready_to_install">Vesti %1$s è pronto per l'installazione.</string>
     <string name="update">Aggiorna</string>
     <string name="later">Più tardi</string>
     <string name="could_not_load_curated_feeds">Impossibile caricare le fonti curate</string>

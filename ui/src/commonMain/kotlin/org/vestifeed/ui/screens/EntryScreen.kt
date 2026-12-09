@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -112,6 +113,9 @@ fun EntryScreen(state: AppState, entryId: String) {
     LaunchedEffect(entryId) {
         entry = null
         loaded = false
+        // Anything fetched or written belongs to the entry that was open, not
+        // this one.
+        state.clearEntryOverrides()
         reload()
     }
 
@@ -123,7 +127,10 @@ fun EntryScreen(state: AppState, entryId: String) {
 
     // The app bar owns the find bar's visibility; hide it when this screen leaves.
     DisposableEffect(Unit) {
-        onDispose { state.entrySearchVisible = false }
+        onDispose {
+            state.entrySearchVisible = false
+            state.clearEntryOverrides()
+        }
     }
 
     val current = entry
@@ -143,10 +150,17 @@ fun EntryScreen(state: AppState, entryId: String) {
     }
 
     val body = current.contentText?.takeIf { it.isNotBlank() } ?: current.summary.orEmpty()
+    // The experimental actions replace the feed's own body: the report (a
+    // researched summary) wins over the fetched full text, and both are Markdown.
+    val override = state.entryReport ?: state.entryFullText
     // Relative image sources are resolved against the article URL, so the memo
     // key has to include it.
-    val blocks = remember(current.id, body, state.entryHref) {
-        parseEntryBlocks(body, state.entryHref)
+    val blocks = remember(current.id, body, state.entryHref, override) {
+        if (override != null) {
+            parseMarkdownBlocks(override, state.entryHref, current.title)
+        } else {
+            parseEntryBlocks(body, state.entryHref)
+        }
     }
 
     // Find matches live inside prose (paragraphs and headings); images are skipped.
@@ -258,6 +272,18 @@ fun EntryScreen(state: AppState, entryId: String) {
                     )
 
                     Spacer(Modifier.height(16.dp))
+                    if (state.entryFullTextLoading || state.entryReportLoading) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    (state.entryReportError ?: state.entryFullTextError)?.let { error ->
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                    }
                     if (blocks.isEmpty()) {
                         Text(stringResource(Res.string.no_content), style = MaterialTheme.typography.bodyMedium)
                     } else {

@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import org.vestifeed.ai.DeepSeekFetch
+import org.vestifeed.ai.DeepSeekReport
+import org.vestifeed.ai.DeepSeekReportBody
 import org.vestifeed.auth.AuthEvents
 import org.vestifeed.backend.backend
 import org.vestifeed.curated.CuratedCatalog
@@ -24,7 +27,10 @@ import org.vestifeed.ui.curated.loadCuratedCatalog
 import org.vestifeed.ui.resources.Res
 import org.vestifeed.ui.resources.allow_vesti_to_install_updates
 import org.vestifeed.ui.resources.could_not_check_for_updates
+import org.vestifeed.ui.resources.could_not_fetch_full_post
 import org.vestifeed.ui.resources.could_not_install_update
+import org.vestifeed.ui.resources.could_not_prepare_report
+import org.vestifeed.ui.resources.report_sources
 import org.vestifeed.ui.resources.session_expired
 import org.vestifeed.ui.resources.you_are_up_to_date
 import org.vestifeed.ui.updates.UpdateInstallResult
@@ -34,6 +40,9 @@ import org.vestifeed.update.UpdateStatus
 import org.vestifeed.update.evaluateUpdate
 import org.vestifeed.util.toUrl
 import org.vestifeed.util.withHttpsScheme
+
+/** How much streamed report text may accumulate before the reader repaints. */
+private const val STREAM_UPDATE_CHARS = 120
 
 /**
  * The single source of truth the shared Compose UI renders from. It owns the
@@ -139,6 +148,150 @@ class AppState(
      * action toggles it while on [Screen.EntryDetail]; the screen renders it.
      */
     var entrySearchVisible by mutableStateOf(false)
+
+    /**
+     * The experimental full-text fetch, kept in memory for the open entry only:
+     * it replaces the feed's own body with what the fetch service reads from
+     * [entryHref]. Nothing is written back, and [clearEntryOverrides] drops it
+     * when another entry opens.
+     */
+    private val fullTextFetch by lazy { DeepSeekFetch(userAgent) }
+
+    /** The Markdown of the open entry's full text, or null for the feed's own. */
+    var entryFullText by mutableStateOf<String?>(null)
+        private set
+
+    /** Whether [fetchEntryFullText] is in flight. */
+    var entryFullTextLoading by mutableStateOf(false)
+        private set
+
+    /** Why the last full-text fetch failed, ready to show above the body. */
+    var entryFullTextError by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * Whether the reader has a key for the experimental AI actions. Without one
+     * the actions are not offered at all.
+     */
+    val hasDeepSeekKey: Boolean
+        get() = !conf.deepSeekApiKey.isNullOrBlank()
+
+    /**
+     * Reads the open entry's page for its full text. No-op without a link, or
+     * without a key to pay for the call.
+     */
+    fun fetchEntryFullText() {
+        val href = entryHref ?: return
+        val apiKey = conf.deepSeekApiKey?.takeIf { it.isNotBlank() } ?: return
+        if (entryFullTextLoading) return
+
+        // One body at a time: asking for the full text drops a report.
+        entryReport = null
+        entryReportError = null
+        entryFullText = null
+        entryFullTextError = null
+        entryFullTextLoading = true
+        scope.launch {
+            val result = fullTextFetch.fetch(href, apiKey)
+            entryFullTextLoading = false
+            result
+                .onSuccess { entryFullText = it.markdown }
+                .onFailure {
+                    entryFullTextError = getString(
+                        Res.string.could_not_fetch_full_post,
+                        it.message.orEmpty(),
+                    )
+                }
+        }
+    }
+
+    /** Drops the fetched body, the report and their errors when another entry opens. */
+    fun clearEntryOverrides() {
+        entryFullText = null
+        entryFullTextError = null
+        entryFullTextLoading = false
+        entryReport = null
+        entryReportError = null
+        entryReportLoading = false
+    }
+
+    /**
+     * The experimental report: an executive summary of the whole topic, written
+     * by the model after researching it. Replaces whatever the full-text fetch
+     * produced, since the reader shows one body at a time.
+     */
+    private val reportWriter by lazy { DeepSeekReport(userAgent) }
+
+    /** The Markdown report for the open entry, or null when none was asked for. */
+    var entryReport by mutableStateOf<String?>(null)
+        private set
+
+    /** Whether [prepareEntryReport] is in flight. It can take a minute. */
+    var entryReportLoading by mutableStateOf(false)
+        private set
+
+    /** Why the last report failed, ready to show above the body. */
+    var entryReportError by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * Researches the open entry and writes a report on it. No-op without a
+     * title, which every entry has, so the action stays inert only while a
+     * request of its own is already running.
+     */
+    fun prepareEntryReport() {
+        val title = entryTitle.takeIf { it.isNotBlank() } ?: return
+        val apiKey = conf.deepSeekApiKey?.takeIf { it.isNotBlank() } ?: return
+        if (entryReportLoading) return
+
+        entryFullText = null
+        entryFullTextError = null
+        entryReport = null
+        entryReportError = null
+        entryReportLoading = true
+        scope.launch {
+            // The answer is streamed: the reader fills in as it is written. Each
+            // update re-parses the Markdown, so they are throttled to visible
+            // chunks rather than every few characters.
+            var shown = 0
+            val result = reportWriter.prepare(title, entryHref, apiKey) { partial ->
+                if (partial.length - shown >= STREAM_UPDATE_CHARS) {
+                    shown = partial.length
+                    entryReport = partial
+                }
+            }
+            entryReportLoading = false
+            result
+                .onSuccess { entryReport = withSources(it) }
+                .onFailure {
+                    entryReport = null
+                    entryReportError = getString(
+                        Res.string.could_not_prepare_report,
+                        it.message.orEmpty(),
+                    )
+                }
+        }
+    }
+
+    /**
+     * The report followed by the pages it cited. The API returns the citations
+     * beside the text, so the list is appended here, with the heading in the
+     * reader's own language.
+     */
+    private suspend fun withSources(body: DeepSeekReportBody): String = buildString {
+        append(body.markdown)
+        if (body.sources.isEmpty()) return@buildString
+        append("\n\n## ").append(getString(Res.string.report_sources)).append("\n\n")
+        for (source in body.sources) {
+            val label = source.title?.takeIf { it.isNotBlank() } ?: source.url
+            // Brackets and parentheses are the Markdown link syntax the reader
+            // parses back out, so a title carrying them would break the link.
+            val safeLabel = label.replace('[', '(').replace(']', ')')
+            append("- [").append(safeLabel).append("](")
+                .append(source.url.replace("(", "%28").replace(")", "%29"))
+                .append(")\n")
+        }
+    }
 
     /**
      * Toggles the bookmark on [entryId] for the entry-detail app-bar action,
