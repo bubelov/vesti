@@ -222,8 +222,9 @@ private fun startUi(
         // debounced save below.
         onCloseRequest = closeApp,
         title = "Vesti",
-        // The same artwork as the Android launcher icon, so the window/taskbar
-        // entry does not fall back to the Java runtime's default icon.
+        // The vector mark, so the window/taskbar entry does not fall back to
+        // the Java runtime's default icon and stays sharp at any scale factor
+        // (the panel draws the same file through the icon theme).
         icon = painterResource(Res.drawable.icon),
         state = windowState,
     ) {

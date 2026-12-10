@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- The application mark: Material Symbols "list_alt" on the brand blue
+       plate. This is the desktop icon — the window icon (_NET_WM_ICON), the
+       splash mark, and the hicolor scalable entry that panels and task lists
+       draw. Android builds its launcher icon from its own adaptive layers
+       (app/src/main/res/drawable/ic_launcher.xml), so it does not read this
+       file.
+
+       The plate is a full-bleed circle. On Linux nothing masks the icon: the
+       desktop installs exactly what is drawn and the panel paints it at the
+       requested size, so the plate's outline is the mark's silhouette. A
+       round plate reads at the same optical size as a square tile of the same
+       width while showing about a fifth less ink, which is why an inset plate
+       (what the previous 512 px export had: 440 px of artwork in a 512 px
+       canvas) looked like a smaller icon than its neighbours.
+
+       The glyph is sized the way Android scales an adaptive icon's
+       foreground, which is the one standard that states how big a mark is
+       relative to the plate it sits on. An adaptive icon is a 108 dp canvas
+       of which the outer 18 dp on each side is reserved for masking, so a
+       launcher shows the central 72 dp; the foreground vector scales the
+       24 dp "list_alt" grid to 50.1 dp, i.e. 69.6% of that visible plate, and
+       the 18 dp keyline square inside it is 37.6 dp, i.e. 52.2%. This plate is
+       the visible area rather than a masked 108 dp canvas, so the same two
+       numbers are used here: the grid is 712.7 px (69.6%) and the glyph
+       534.5 px (52.2%) wide, which leaves 24% of the plate empty on each side
+       and keeps the glyph's corners 26% of the radius inside the edge (a
+       square glyph at 62.5%, what the first cut used, left 12% — about 3 px
+       on a 56 px panel icon — and read as cramped).
+
+       icon.png in src/jvmMain/resources is this drawing at 512x512, which is
+       what jpackage and the AppImage carry for toolkits that cannot read SVG:
+         rsvg-convert -w 512 -h 512 -o src/jvmMain/resources/icon.png \
+           src/commonMain/composeResources/drawable/icon.svg -->
+  <circle cx="512" cy="512" r="512" fill="#0082C9"/>
+  <g transform="translate(155.65 155.65) scale(29.696)">
+    <path fill="#FFFFFF" d="M19 5v14H5V5h14m1.1-2H3.9c-.5 0-.9.4-.9.9v16.2c0 .4.4.9.9.9h16.2c.4 0 .9-.5.9-.9V3.9c0-.5-.5-.9-.9-.9zM11 7h6v2h-6V7zm0 4h6v2h-6v-2zm0 4h6v2h-6zM7 7h2v2H7zm0 4h2v2H7zm0 4h2v2H7z"/>
+  </g>
+</svg>

@@ -49,8 +49,10 @@ compose.desktop {
         nativeDistributions {
             // The .deb launcher otherwise shows the Kotlin/Compose default icon;
             // the other targets need .ico/.icns variants and keep their defaults.
+            // jpackage cannot read SVG, so this is the mark rasterized from
+            // composeResources/drawable/icon.svg (see the note there).
             linux {
-                iconFile.set(project.file("src/commonMain/composeResources/drawable/icon.png"))
+                iconFile.set(project.file("src/jvmMain/resources/icon.png"))
             }
             targetFormats(
                 TargetFormat.Dmg,

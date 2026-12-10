@@ -225,6 +225,13 @@ prepare_appimagetool() {
 # without that the task list falls back to the class name itself.
 desktop_wm_class="org-vestifeed-desktop-MainKt"
 
+# The bitmap sizes the AppImage installs into the icon theme. A theme picks the
+# smallest bitmap that is not smaller than the size it was asked for, so this
+# ladder is what keeps a panel at some odd scale factor (~1.75 turns a 32 px
+# slot into a 56 px request) from scaling the 512 px export down nine times.
+# The 512 px one is the AppImage's own icon and arrives separately.
+desktop_icon_sizes="16 22 24 32 48 64 128 256"
+
 # Wraps the jpackage app image the Compose plugin produces
 # (:desktopApp:createDistributable) in an AppDir and packs it into a
 # single-file AppImage at $1. The app image already carries its own runtime, so
@@ -248,7 +255,7 @@ build_desktop_appimage() {
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
 
-# Installs (or refreshes) the user-level .desktop entry and the icon, so the
+# Installs (or refreshes) the user-level .desktop entry and the icons, so the
 # window is matched to a stable entry instead of the AppImage's transient mount
 # (whose path changes on every start and is gone once the app quits). Without
 # it, a launcher pinned from the task bar would point at a file that no longer
@@ -262,14 +269,36 @@ integrate_desktop_entry() {
 
     data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
     apps_dir="$data_dir/applications"
-    icon_dir="$data_dir/icons/hicolor/512x512/apps"
+    icons_dir="$data_dir/icons/hicolor"
+    icon_dir="$icons_dir/512x512/apps"
+    scalable_dir="$icons_dir/scalable/apps"
     entry="$apps_dir/vesti.desktop"
     icon="$icon_dir/vesti.png"
+    scalable_icon="$scalable_dir/vesti.svg"
 
-    mkdir -p "$apps_dir" "$icon_dir" 2>/dev/null || return 0
+    mkdir -p "$apps_dir" "$icon_dir" "$scalable_dir" 2>/dev/null || return 0
 
+    # An icon theme resolves .png before .svg and, among bitmaps, takes the
+    # smallest one that is not smaller than the requested size (a 32 px panel
+    # icon on a 1.75 scale desktop asks for 56 px). Install the whole ladder
+    # the AppImage carries, so the theme scales the neighbouring size by about
+    # one instead of taking the 512 px export alone and scaling it nine times
+    # down, which is what left the mark soft at panel sizes. The scalable file
+    # is installed as well, for the themes and toolkits that read SVG.
+    for size in 16 22 24 32 48 64 128 256; do
+        src="$APPDIR/icons/${size}x${size}/apps/vesti.png"
+        [ -f "$src" ] || continue
+        dest="$icons_dir/${size}x${size}/apps"
+        mkdir -p "$dest" 2>/dev/null || continue
+        if ! cmp -s "$src" "$dest/vesti.png"; then
+            cp -f "$src" "$dest/vesti.png" 2>/dev/null || :
+        fi
+    done
     if [ -f "$APPDIR/Vesti.png" ] && ! cmp -s "$APPDIR/Vesti.png" "$icon"; then
         cp -f "$APPDIR/Vesti.png" "$icon" 2>/dev/null || :
+    fi
+    if [ -f "$APPDIR/Vesti.svg" ] && ! cmp -s "$APPDIR/Vesti.svg" "$scalable_icon"; then
+        cp -f "$APPDIR/Vesti.svg" "$scalable_icon" 2>/dev/null || :
     fi
 
     # Exec values are quoted and backslash-escaped per the desktop entry spec.
@@ -316,7 +345,23 @@ Terminal=false
 StartupWMClass=$desktop_wm_class
 DESKTOP
 
-  cp desktopApp/src/commonMain/composeResources/drawable/icon.png "$appdir/Vesti.png"
+  cp desktopApp/src/jvmMain/resources/icon.png "$appdir/Vesti.png"
+  # The vector source and a bitmap ladder ship too, so launching the AppImage
+  # installs an icon the panel can render at its own size. rsvg-convert is the
+  # same renderer the 512 px export came from (see the note in icon.svg); a
+  # build machine without it still ships the 512 px icon alone.
+  cp desktopApp/src/commonMain/composeResources/drawable/icon.svg "$appdir/Vesti.svg"
+  if command -v rsvg-convert >/dev/null 2>&1; then
+    local size
+    for size in $desktop_icon_sizes; do
+      mkdir -p "$appdir/icons/${size}x${size}/apps"
+      rsvg-convert -w "$size" -h "$size" \
+        -o "$appdir/icons/${size}x${size}/apps/vesti.png" \
+        desktopApp/src/commonMain/composeResources/drawable/icon.svg
+    done
+  else
+    echo "Warning: rsvg-convert not found; the AppImage ships only the 512 px icon." >&2
+  fi
   ln -sf Vesti.png "$appdir/.DirIcon"
 
   # The jlink runtime ships no default CDS archive, so every start reads and
