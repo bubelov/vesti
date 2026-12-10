@@ -78,25 +78,10 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
             val linksDeletedOnServer =
                 cachedLinks.filter { c -> freshLinks.none { f -> c.href == f.href && c.type == f.type } }
             linksDeletedOnServer.forEach { db.link.deleteById(it.id!!) }
-            for (freshLink in freshLinks) {
-                val cachedLink =
-                    cachedLinks.find { it.href == freshLink.href && it.type == freshLink.type }
-                if (cachedLink == null) {
-                    db.link.insertForFeed(feed.id, listOf(freshLink))
-                } else {
-                    // Carries the playback state (download progress, cached
-                    // file) across a metadata refresh.
-                    db.link.insertForFeed(
-                        feed.id,
-                        listOf(
-                            freshLink.copy(
-                                extEnclosureDownloadProgress = cachedLink.extEnclosureDownloadProgress,
-                                extCacheUri = cachedLink.extCacheUri,
-                            ),
-                        ),
-                    )
-                }
-            }
+            // The upsert refreshes the metadata of the links that already
+            // exist and leaves their playback state (`ext_*`) alone, so the
+            // whole set can be written without copying cached values back.
+            db.link.insertForFeed(feed.id, freshLinks)
         }
         return freshFeeds
     }
@@ -181,9 +166,9 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
     }
 
     private suspend fun pushPendingChangesLocked() {
-        val unsyncedEntries = db.entry.selectByReadSynced(false)
-        val unsyncedReadEntries = unsyncedEntries.filter { it.extRead }
-        val unsyncedUnreadEntries = unsyncedEntries.filter { !it.extRead }
+        val unsyncedEntries = db.entry.selectUnsyncedReadStates()
+        val unsyncedReadEntries = unsyncedEntries.filter { it.value }
+        val unsyncedUnreadEntries = unsyncedEntries.filter { !it.value }
 
         if (unsyncedReadEntries.isNotEmpty()) {
             api.markEntriesAsRead(
@@ -211,11 +196,11 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
             }
         }
 
-        val notSyncedEntries = db.entry.selectByBookmarkedSynced(false)
+        val notSyncedEntries = db.entry.selectUnsyncedBookmarkStates()
         val notSyncedBookmarkedEntries =
-            notSyncedEntries.filter { it.extBookmarked }
+            notSyncedEntries.filter { it.value }
         val notSyncedNotBookmarkedEntries =
-            notSyncedEntries.filterNot { it.extBookmarked }
+            notSyncedEntries.filterNot { it.value }
 
         if (notSyncedBookmarkedEntries.isNotEmpty()) {
             api.markEntriesAsBookmarked(

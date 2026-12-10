@@ -78,7 +78,7 @@ class PushPendingChangesTest {
 
         // The second push found nothing pending once it acquired the lock.
         assertEquals(1, api.readCalls)
-        assertEquals(0, db.entry.selectByReadSynced(false).size)
+        assertEquals(0, db.entry.selectUnsyncedReadStates().size)
     }
 
     /**
@@ -104,13 +104,13 @@ class PushPendingChangesTest {
 
         Miniflux(api, db).pushPendingChanges()
 
-        val pending = db.entry.selectByReadSynced(false)
+        val pending = db.entry.selectUnsyncedReadStates()
         assertEquals(1, pending.size)
-        assertTrue("the newer read must not be marked delivered", pending.single().extRead)
+        assertTrue("the newer read must not be marked delivered", pending.single().value)
 
         Miniflux(api, db).pushPendingChanges()
 
-        assertEquals(0, db.entry.selectByReadSynced(false).size)
+        assertEquals(0, db.entry.selectUnsyncedReadStates().size)
         assertEquals(true, api.readPushes.last().second)
     }
 
@@ -137,13 +137,13 @@ class PushPendingChangesTest {
 
         Miniflux(api, db).pushPendingChanges()
 
-        val pending = db.entry.selectByBookmarkedSynced(false)
+        val pending = db.entry.selectUnsyncedBookmarkStates()
         assertEquals(1, pending.size)
-        assertTrue("the newer bookmark must not be marked delivered", pending.single().extBookmarked)
+        assertTrue("the newer bookmark must not be marked delivered", pending.single().value)
 
         Miniflux(api, db).pushPendingChanges()
 
-        assertEquals(0, db.entry.selectByBookmarkedSynced(false).size)
+        assertEquals(0, db.entry.selectUnsyncedBookmarkStates().size)
         assertEquals(true, api.bookmarkPushes.last().second)
     }
 
@@ -176,7 +176,7 @@ class PushPendingChangesTest {
             setOf(listOf("saved") to true, listOf("unsaved") to false),
             api.bookmarkPushes.toSet(),
         )
-        assertEquals(0, db.entry.selectByReadSynced(false).size)
-        assertEquals(0, db.entry.selectByBookmarkedSynced(false).size)
+        assertEquals(0, db.entry.selectUnsyncedReadStates().size)
+        assertEquals(0, db.entry.selectUnsyncedBookmarkStates().size)
     }
 }

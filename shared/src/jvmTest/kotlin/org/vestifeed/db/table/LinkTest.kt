@@ -67,6 +67,42 @@ class LinkTest {
         assertEquals(true, db.link.hasAudioEnclosures())
     }
 
+    /**
+     * A feed sync re-sends every link, so `insertForFeed` must behave as an
+     * upsert: refresh the server-owned metadata, keep the row (and its id) and
+     * its playback state. `INSERT OR REPLACE` used to delete the row first,
+     * which reset the download progress and the played flag on every sync.
+     */
+    @Test
+    fun insertForFeed_updatesMetadataAndKeepsPlaybackState() = runBlocking<Unit> {
+        val feed = createFeed()
+        db.feed.insertOrReplace(feed)
+
+        val enclosure = createLink("https://example.com/ep.mp3").copy(
+            rel = AtomLinkRel.Enclosure,
+            type = "audio/mpeg",
+            length = 10L,
+        )
+        db.link.insertForFeed(feed.id, listOf(enclosure))
+
+        val stored = db.link.selectByFeedId(feed.id).single()
+        db.link.updateEnclosureProgress(stored.id!!, 0.5, "file:///cache/ep.mp3")
+        db.link.updatePlayedAndPlayedAt(stored.id, true, Clock.System.now())
+
+        db.link.insertForFeed(
+            feed.id,
+            listOf(enclosure.copy(type = "audio/ogg", length = 20L)),
+        )
+
+        val updated = db.link.selectByFeedId(feed.id).single()
+        assertEquals("the row must be updated in place", stored.id, updated.id)
+        assertEquals("audio/ogg", updated.type)
+        assertEquals(20L, updated.length)
+        assertEquals(0.5, updated.extEnclosureDownloadProgress!!, 0.0001)
+        assertEquals("file:///cache/ep.mp3", updated.extCacheUri)
+        assertEquals(true, updated.extPlayed)
+    }
+
     @Test
     fun reconcileForEntry_updatesMetadataAndKeepsPlaybackState() = runBlocking<Unit> {
         val entry = seedEntry()
@@ -189,7 +225,7 @@ class LinkTest {
         feedId = null,
         entryId = null,
         href = href,
-        rel = null,
+        rel = AtomLinkRel.Alternate,
         type = null,
         hreflang = null,
         title = null,

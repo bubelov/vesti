@@ -24,7 +24,9 @@ data class AtomEntry(
 
 data class AtomLink(
     val href: String,
-    val rel: AtomLinkRel?,
+    // RFC 4287 gives `rel` a default of "alternate", so the parser always has
+    // a value; a nullable rel here would only invite a row without an identity.
+    val rel: AtomLinkRel,
     val type: String,
     val hreflang: String,
     val title: String,

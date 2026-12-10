@@ -53,6 +53,33 @@ const val LINK_SCHEMA_V7 = """
 """
 
 /**
+ * Schema of the `link` table from v8 through v22: the v7 shape plus the
+ * `ext_played` columns, still with a nullable `rel`. v23 rebuilds the table to
+ * make `rel` `NOT NULL`, so the test for that step installs this explicitly
+ * instead of [org.vestifeed.db.table.LinkTable.SCHEMA].
+ */
+const val LINK_SCHEMA_V8 = """
+    CREATE TABLE link (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        href TEXT NOT NULL,
+        rel TEXT,
+        type TEXT,
+        hreflang TEXT,
+        title TEXT,
+        length TEXT,
+        feed_id TEXT REFERENCES feed(id),
+        entry_id TEXT REFERENCES entry(id),
+        ext_enclosure_download_progress REAL,
+        ext_cache_uri TEXT,
+        ext_played INTEGER NOT NULL DEFAULT 0,
+        ext_played_at TEXT,
+        UNIQUE(feed_id, href, rel),
+        UNIQUE(entry_id, href, rel),
+        CHECK ((feed_id IS NULL) <> (entry_id IS NULL))
+    ) STRICT;
+"""
+
+/**
  * Schema of the `entry` table as it looked from v1 through v8 — used by
  * migration tests that boot a DB at an older user_version. Once v9 lands,
  * [org.vestifeed.db.table.EntryTable.SCHEMA] already contains

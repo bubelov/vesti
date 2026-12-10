@@ -416,7 +416,7 @@ class MinifluxTest {
         Miniflux(api, db).pushPendingChanges()
 
         assertEquals(listOf(listOf("42") to true), pushes)
-        assertTrue(db.entry.selectByReadSynced(false).isEmpty())
+        assertTrue(db.entry.selectUnsyncedReadStates().isEmpty())
     }
 
     @Test

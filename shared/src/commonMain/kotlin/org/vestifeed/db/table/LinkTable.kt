@@ -18,7 +18,12 @@ class LinkTable(private val conn: SQLiteConnection) {
             CREATE TABLE link (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 href TEXT NOT NULL,
-                rel TEXT,
+                -- `rel` is part of both unique identities below, and SQLite
+                -- treats NULLs as distinct in a unique index: a nullable rel
+                -- made the constraints inert, so the same link could be stored
+                -- twice and `ON CONFLICT(feed_id, href, rel)` never matched.
+                -- A link without a rel is `AtomLinkRel.Custom("")` here.
+                rel TEXT NOT NULL,
                 type TEXT,
                 hreflang TEXT,
                 title TEXT,
@@ -64,7 +69,7 @@ class LinkTable(private val conn: SQLiteConnection) {
         val entryId: String?,
         // core rfc fields
         val href: String,
-        val rel: AtomLinkRel?,
+        val rel: AtomLinkRel,
         val type: String?,
         val hreflang: String?,
         val title: String?,
@@ -100,10 +105,21 @@ class LinkTable(private val conn: SQLiteConnection) {
         val extBookmarked: Boolean,
     )
 
+    /**
+     * Writes a feed's links, refreshing the metadata of the ones that already
+     * exist.
+     *
+     * A real upsert, not `INSERT OR REPLACE`: replacing a row deletes it
+     * first, which handed every link a new `id` on every sync and reset the
+     * playback columns (`ext_enclosure_download_progress`, `ext_cache_uri`,
+     * `ext_played`, `ext_played_at`) that the server knows nothing about.
+     * The update touches only the RFC fields, so local playback state survives
+     * a metadata refresh without the caller copying it back by hand.
+     */
     suspend fun insertForFeed(feedId: String, links: List<Link>) {
         conn.prepare(
             """
-            INSERT OR REPLACE INTO link (
+            INSERT INTO link (
                 feed_id,
                 href,
                 rel,
@@ -115,13 +131,18 @@ class LinkTable(private val conn: SQLiteConnection) {
                 ext_cache_uri,
                 ext_played,
                 ext_played_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(feed_id, href, rel) DO UPDATE SET
+                type = excluded.type,
+                hreflang = excluded.hreflang,
+                title = excluded.title,
+                length = excluded.length;
             """
         ).use { stmt ->
             links.forEach { link ->
                 stmt.bindText(1, feedId)
                 stmt.bindText(2, link.href)
-                stmt.bindTextOrNull(3, relToString(link.rel))
+                stmt.bindText(3, relToString(link.rel))
                 stmt.bindTextOrNull(4, link.type)
                 stmt.bindTextOrNull(5, link.hreflang)
                 stmt.bindTextOrNull(6, link.title)
@@ -157,7 +178,7 @@ class LinkTable(private val conn: SQLiteConnection) {
             links.forEach { link ->
                 stmt.bindText(1, entryId)
                 stmt.bindText(2, link.href)
-                stmt.bindTextOrNull(3, relToString(link.rel))
+                stmt.bindText(3, relToString(link.rel))
                 stmt.bindTextOrNull(4, link.type)
                 stmt.bindTextOrNull(5, link.hreflang)
                 stmt.bindTextOrNull(6, link.title)
@@ -186,12 +207,14 @@ class LinkTable(private val conn: SQLiteConnection) {
         val desired = links.distinctBy { it.href to relToString(it.rel) }
         val desiredKeys = desired.mapTo(HashSet()) { it.href to relToString(it.rel) }
 
-        val existingByKey = mutableMapOf<Pair<String, String?>, Link>()
+        val existingByKey = mutableMapOf<Pair<String, String>, Link>()
         val staleIds = mutableListOf<Long>()
         for (cached in selectByEntryId(entryId)) {
             val key = cached.href to relToString(cached.rel)
-            // Delete links the server dropped, and collapse duplicate rows an
-            // older build may have created for a NULL `rel`.
+            // Delete links the server dropped, and collapse duplicates: the
+            // `UNIQUE(entry_id, href, rel)` index only became effective when
+            // `rel` stopped being nullable (v23), so a database migrated from
+            // an older build can still hold a pair that looks identical.
             if (key !in desiredKeys || existingByKey.containsKey(key)) {
                 cached.id?.let(staleIds::add)
             } else {
@@ -508,7 +531,7 @@ class LinkTable(private val conn: SQLiteConnection) {
             extPlayed = getInt(5) == 1,
             extPlayedAt = getTextOrNull(6)?.toInstantOrNull(),
             href = getText(7),
-            rel = stringToRel(getTextOrNull(8)),
+            rel = stringToRel(getText(8)),
             type = getTextOrNull(9),
             hreflang = getTextOrNull(10),
             title = getTextOrNull(11),
@@ -516,21 +539,18 @@ class LinkTable(private val conn: SQLiteConnection) {
         )
     }
 
-    private fun relToString(rel: AtomLinkRel?): String? {
-        return when (rel) {
+    private fun relToString(rel: AtomLinkRel): String =
+        when (rel) {
             is AtomLinkRel.Alternate -> "Alternate"
             is AtomLinkRel.Enclosure -> "Enclosure"
             is AtomLinkRel.Self -> "Self"
             is AtomLinkRel.Related -> "Related"
             is AtomLinkRel.Via -> "Via"
             is AtomLinkRel.Custom -> rel.value
-            null -> null
         }
-    }
 
-    private fun stringToRel(str: String?): AtomLinkRel? {
-        if (str == null) return null
-        return when (str) {
+    private fun stringToRel(str: String): AtomLinkRel =
+        when (str) {
             "Alternate" -> AtomLinkRel.Alternate
             "Enclosure" -> AtomLinkRel.Enclosure
             "Self" -> AtomLinkRel.Self
@@ -538,5 +558,4 @@ class LinkTable(private val conn: SQLiteConnection) {
             "Via" -> AtomLinkRel.Via
             else -> AtomLinkRel.Custom(str)
         }
-    }
 }

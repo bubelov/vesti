@@ -12,7 +12,6 @@ import org.junit.Before
 import org.vestifeed.db.table.EntryTable
 import org.vestifeed.db.table.FeedTable
 import org.vestifeed.db.table.TagTable
-import kotlin.collections.sortedByDescending
 
 class EntryQueriesTest {
 
@@ -63,27 +62,50 @@ class EntryQueriesTest {
         )
     }
 
+    /**
+     * The push path reads the pending state and the value to push from the
+     * same row: an entry that is read but not yet delivered must come back as
+     * `value = true`, and an unread one as `value = false`.
+     */
     @Test
-    fun selectByReadSynced() = runBlocking<Unit> {
-        val all = listOf(
-            entry().copy(extReadSynced = true),
-            entry().copy(extReadSynced = false),
-            entry().copy(extReadSynced = true),
-        )
-
-        db.entry.insertOrReplace(all)
-
-        assertEquals(
-            all.filter { it.extReadSynced }.map { it.withoutContent() }
-                .sortedByDescending { it.published },
-            db.entry.selectByReadSynced(true),
+    fun selectUnsyncedStates() = runBlocking<Unit> {
+        db.entry.insertOrReplace(
+            listOf(
+                entry().copy(id = "delivered", extReadSynced = true, extBookmarkedSynced = true),
+                entry().copy(id = "read", extRead = true, extReadSynced = false, extBookmarkedSynced = true),
+                entry().copy(id = "unread", extRead = false, extReadSynced = false, extBookmarkedSynced = true),
+                entry().copy(id = "saved", extReadSynced = true, extBookmarked = true, extBookmarkedSynced = false),
+                entry().copy(id = "unsaved", extReadSynced = true, extBookmarked = false, extBookmarkedSynced = false),
+            )
         )
 
         assertEquals(
-            all.filter { !it.extReadSynced }.map { it.withoutContent() }
-                .sortedByDescending { it.published },
-            db.entry.selectByReadSynced(false),
+            mapOf("read" to true, "unread" to false),
+            db.entry.selectUnsyncedReadStates().associate { it.id to it.value },
         )
+        assertEquals(
+            mapOf("saved" to true, "unsaved" to false),
+            db.entry.selectUnsyncedBookmarkStates().associate { it.id to it.value },
+        )
+    }
+
+    @Test
+    fun selectBookmarked_breaksPublishedTiesByNewestRow() = runBlocking<Unit> {
+        val feed = createFeed()
+        db.feed.insertOrReplace(feed)
+        val instant = Instant.parse("2026-01-01T00:00:00Z")
+        db.entry.insertOrReplace(
+            listOf(
+                entry().copy(id = "first", feedId = feed.id, extBookmarked = true, published = instant),
+                entry().copy(id = "second", feedId = feed.id, extBookmarked = true, published = instant),
+            )
+        )
+
+        // The Saved list sorts every row it filters, so identical instants tie
+        // in the sorter; the rowid tiebreaker keeps them newest-first like the
+        // rest of the list, instead of the oldest-first order the index scan
+        // happens to feed in.
+        assertEquals(listOf("second", "first"), db.entry.selectBookmarked().map { it.id })
     }
 
     @Test
@@ -312,46 +334,6 @@ class EntryQueriesTest {
         assertEquals(0L, db.entry.countByOgImageFetchedAfter(now))
         assertEquals(1L, db.entry.countByOgImageFetchedAfter(recent))
         assertEquals(2L, db.entry.countByOgImageFetchedAfter(longAgo))
-    }
-
-    @Test
-    fun selectUnreadCountByTagId() = runBlocking<Unit> {
-        val taggedFeed = createFeed(title = "Tagged feed")
-        val untaggedFeed = createFeed(title = "Untagged feed")
-        val otherTaggedFeed = createFeed(title = "Other tagged feed")
-        db.feed.insertOrReplace(listOf(taggedFeed, untaggedFeed, otherTaggedFeed))
-
-        val tag = createTag(id = "tag-1", name = "Tech")
-        val otherTag = createTag(id = "tag-2", name = "News")
-        db.tag.insertOrReplace(listOf(tag, otherTag))
-        db.feedTag.insert(taggedFeed.id, tag.id)
-        db.feedTag.insert(otherTaggedFeed.id, otherTag.id)
-
-        db.entry.insertOrReplace(
-            listOf(
-                entry().copy(feedId = taggedFeed.id, extRead = false, extBookmarked = false),
-                entry().copy(feedId = taggedFeed.id, extRead = false, extBookmarked = true),
-                entry().copy(feedId = taggedFeed.id, extRead = true, extBookmarked = false),
-                entry().copy(feedId = untaggedFeed.id, extRead = false, extBookmarked = false),
-                entry().copy(feedId = otherTaggedFeed.id, extRead = false, extBookmarked = false),
-            ),
-        )
-
-        assertEquals(2L, db.entry.selectUnreadCountByTagId(tag.id))
-        assertEquals(1L, db.entry.selectUnreadCountByTagId(otherTag.id))
-    }
-
-    @Test
-    fun selectUnreadCountByTagId_noMatchingFeeds_returnsZero() = runBlocking<Unit> {
-        val tag = createTag(id = "tag-orphan", name = "Empty")
-        db.tag.insertOrReplace(tag)
-
-        assertEquals(0L, db.entry.selectUnreadCountByTagId(tag.id))
-    }
-
-    @Test
-    fun selectUnreadCountByTagId_unknownTag_returnsZero() = runBlocking<Unit> {
-        assertEquals(0L, db.entry.selectUnreadCountByTagId("not-a-real-tag"))
     }
 
     @Test
@@ -589,68 +571,6 @@ fun entry() = EntryTable.Entry(
     extOpenGraphImageFetchedAt = null,
     extOpenGraphImageLog = "[]",
 )
-
-fun entryWithoutContent() = EntryTable.EntryWithoutContent(
-    summary = "",
-    id = UUID.randomUUID().toString(),
-    feedId = "",
-    title = "",
-    published = Clock.System.now(),
-    updated = Clock.System.now(),
-    authorName = "",
-    extRead = false,
-    extReadSynced = true,
-    extBookmarked = false,
-    extBookmarkedSynced = true,
-    extCommentsUrl = "",
-    extOpenGraphImageChecked = true,
-    extOpenGraphImageUrl = "",
-    extOpenGraphImageFetchedAt = null,
-    extOpenGraphImageLog = "[]",
-)
-
-fun EntryTable.Entry.withoutContent() = EntryTable.EntryWithoutContent(
-    summary = summary,
-    id = id,
-    feedId = feedId,
-    title = title,
-    published = published,
-    updated = updated,
-    authorName = authorName,
-    extRead = extRead,
-    extReadSynced = extReadSynced,
-    extBookmarked = extBookmarked,
-    extBookmarkedSynced = extBookmarkedSynced,
-    extCommentsUrl = extCommentsUrl,
-    extOpenGraphImageChecked = extOpenGraphImageChecked,
-    extOpenGraphImageUrl = extOpenGraphImageUrl,
-    extOpenGraphImageFetchedAt = extOpenGraphImageFetchedAt,
-    extOpenGraphImageLog = extOpenGraphImageLog,
-)
-
-fun EntryTable.EntryWithoutContent.toEntry(): EntryTable.Entry {
-    return EntryTable.Entry(
-        contentType = "",
-        contentSrc = "",
-        contentText = "",
-        summary = summary,
-        id = id,
-        feedId = feedId,
-        title = title,
-        published = published,
-        updated = updated,
-        authorName = authorName,
-        extRead = extRead,
-        extReadSynced = extReadSynced,
-        extBookmarked = extBookmarked,
-        extBookmarkedSynced = extBookmarkedSynced,
-        extCommentsUrl = extCommentsUrl,
-        extOpenGraphImageChecked = extOpenGraphImageChecked,
-        extOpenGraphImageUrl = extOpenGraphImageUrl,
-        extOpenGraphImageFetchedAt = extOpenGraphImageFetchedAt,
-        extOpenGraphImageLog = extOpenGraphImageLog,
-    )
-}
 
 private fun createFeed(
     id: String = UUID.randomUUID().toString(),

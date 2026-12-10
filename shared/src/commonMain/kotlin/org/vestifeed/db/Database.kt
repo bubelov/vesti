@@ -13,6 +13,7 @@ import org.vestifeed.db.table.LinkTable
 import org.vestifeed.db.table.TagTable
 import org.vestifeed.dbstats.DbStats
 import org.vestifeed.dbstats.DbStatsReader
+import org.vestifeed.platform.PlatformLock
 import org.vestifeed.util.toUrlOrNull
 
 class Database(driver: SQLiteDriver, val path: String) {
@@ -25,39 +26,80 @@ class Database(driver: SQLiteDriver, val path: String) {
          * above it was written by a newer build, and opening it would let this
          * one run statements against a schema it does not know.
          */
-        const val SCHEMA_VERSION = 21
+        const val SCHEMA_VERSION = 23
     }
 
     private val driver = driver
 
-    private var connection: SQLiteConnection? = null
+    /**
+     * Everything a live database exposes: the handle and the tables built on
+     * it, as one immutable value.
+     *
+     * They are published and withdrawn together, under [stateLock], so no
+     * caller can observe a half-opened database — a table whose connection is
+     * not visible yet, or a connection whose tables are missing. One immutable
+     * value also means a reader that has already been handed the handle keeps
+     * a consistent view while [close] withdraws it.
+     */
+    private class Open(
+        val connection: SQLiteConnection,
+        val feed: FeedTable,
+        val entry: EntryTable,
+        val conf: ConfTable,
+        val link: LinkTable,
+        val tag: TagTable,
+        val feedTag: FeedTagTable,
+    )
+
+    /**
+     * Guards [open] and [closeGeneration]. It is only ever held for a handful
+     * of instructions and never across a suspension, so a `suspend` caller can
+     * safely enter it.
+     */
+    private val stateLock = PlatformLock()
+
+    private var open: Open? = null
+
+    /**
+     * Bumped by [close]. [connect] captures it before the slow part and
+     * refuses to publish if it moved: a close that arrives while the
+     * connection is being opened or migrated wins, instead of leaving a handle
+     * that the caller believes closed and nobody owns.
+     */
+    private var closeGeneration = 0L
+
+    private inline fun <T> withState(block: () -> T): T {
+        stateLock.lock()
+        try {
+            return block()
+        } finally {
+            stateLock.unlock()
+        }
+    }
+
+    private val live: Open
+        get() = withState { open } ?: error("Database.connect() has not been called")
 
     private val conn: SQLiteConnection
-        get() = connection ?: error("Database.connect() has not been called")
+        get() = live.connection
 
-    private var feedTable: FeedTable? = null
     val feed: FeedTable
-        get() = feedTable ?: error("Database.connect() has not been called")
+        get() = live.feed
 
-    private var entryTable: EntryTable? = null
     val entry: EntryTable
-        get() = entryTable ?: error("Database.connect() has not been called")
+        get() = live.entry
 
-    private var confTable: ConfTable? = null
     val conf: ConfTable
-        get() = confTable ?: error("Database.connect() has not been called")
+        get() = live.conf
 
-    private var linkTable: LinkTable? = null
     val link: LinkTable
-        get() = linkTable ?: error("Database.connect() has not been called")
+        get() = live.link
 
-    private var tagTable: TagTable? = null
     val tag: TagTable
-        get() = tagTable ?: error("Database.connect() has not been called")
+        get() = live.tag
 
-    private var feedTagTable: FeedTagTable? = null
     val feedTag: FeedTagTable
-        get() = feedTagTable ?: error("Database.connect() has not been called")
+        get() = live.feedTag
 
     /** Serializes opening the connection so two concurrent callers cannot race. */
     private val connectMutex = Mutex()
@@ -79,7 +121,11 @@ class Database(driver: SQLiteDriver, val path: String) {
      */
     suspend fun connect() {
         connectMutex.withLock {
-            if (connection != null) return
+            // Read under one lock acquisition: the generation matters only if
+            // nothing is published, and a close() cannot slip between the two
+            // reads in a way that matters (it bumps the generation either way).
+            val (alreadyOpen, generation) = withState { (open != null) to closeGeneration }
+            if (alreadyOpen) return
 
             val conn = openDatabaseConnection(driver, path)
             try {
@@ -98,17 +144,27 @@ class Database(driver: SQLiteDriver, val path: String) {
                 throw t
             }
 
-            feedTable = FeedTable(conn)
-            entryTable = EntryTable(conn)
-            confTable = ConfTable(conn)
-            linkTable = LinkTable(conn)
-            tagTable = TagTable(conn)
-            feedTagTable = FeedTagTable(conn)
-            // Published last: no caller may observe a non-null connection
-            // before the table fields are ready. Every caller goes through the
-            // mutex, whose release/acquire publishes them safely; a lock-free
-            // `connection != null` check could not.
-            connection = conn
+            val opened = Open(
+                connection = conn,
+                feed = FeedTable(conn),
+                entry = EntryTable(conn),
+                conf = ConfTable(conn),
+                link = LinkTable(conn),
+                tag = TagTable(conn),
+                feedTag = FeedTagTable(conn),
+            )
+            // Published last, and only if no close() arrived while the schema
+            // was being prepared. The lock's release/acquire hands the whole
+            // value to every reader.
+            val published = withState {
+                if (closeGeneration != generation) {
+                    false
+                } else {
+                    open = opened
+                    true
+                }
+            }
+            if (!published) opened.connection.close()
         }
     }
 
@@ -147,7 +203,12 @@ class Database(driver: SQLiteDriver, val path: String) {
             conn.execSQL(EntryTable.FEED_INDEX)
             conn.execSQL(EntryTable.UNREAD_INDEX)
             conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
+            conn.execSQL(EntryTable.UNSYNCED_READ_INDEX)
+            conn.execSQL(EntryTable.UNSYNCED_BOOKMARK_INDEX)
+            conn.execSQL(EntryTable.OG_IMAGE_PENDING_INDEX)
+            conn.execSQL(EntryTable.OG_IMAGE_FETCHED_AT_INDEX)
             conn.execSQL(ConfTable.SINGLETON_INDEX)
+            conn.execSQL(FeedTagTable.TAG_INDEX)
             // A fresh database is created with the current schema, so it starts
             // at the latest version rather than walking the migration chain.
             conn.execSQL("PRAGMA user_version=$SCHEMA_VERSION;")
@@ -325,6 +386,99 @@ class Database(driver: SQLiteDriver, val path: String) {
             conn.execSQL("PRAGMA user_version=21;")
             version = 21
         }
+
+        if (version == 21) {
+            // The push path (see EntryTable.UNSYNCED_READ_INDEX) is the only
+            // query that runs after every single read/bookmark toggle, and it
+            // used to scan and sort the whole entry table. Both partial
+            // indexes hold just the pending rows.
+            conn.execSQL(EntryTable.UNSYNCED_READ_INDEX)
+            conn.execSQL(EntryTable.UNSYNCED_BOOKMARK_INDEX)
+            // The OG fetcher's queue and the entries view's poll for freshly
+            // downloaded previews had no index either.
+            conn.execSQL(EntryTable.OG_IMAGE_PENDING_INDEX)
+            conn.execSQL(EntryTable.OG_IMAGE_FETCHED_AT_INDEX)
+            // `feed_tag` could only be searched by `feed_id` (the leading
+            // column of its primary key), so a tag's feeds — and the cascade
+            // when a tag is deleted — scanned it.
+            conn.execSQL(FeedTagTable.TAG_INDEX)
+            conn.execSQL("PRAGMA user_version=22;")
+            version = 22
+        }
+
+        if (version == 22) {
+            makeLinkRelNotNull(conn)
+            conn.execSQL("PRAGMA user_version=23;")
+            version = 23
+        }
+    }
+
+    /**
+     * Rebuilds `link` so that `rel` cannot be NULL, which is what makes
+     * `UNIQUE(feed_id, href, rel)` and `UNIQUE(entry_id, href, rel)` work:
+     * SQLite treats NULLs as distinct, so a row without a rel never conflicted
+     * with anything and the same link could be stored twice.
+     *
+     * The rebuild is the only way to change a column's nullability — SQLite
+     * cannot `ALTER` it — and it doubles as the repair. Historical rows are
+     * normalised to the empty rel ("specified, but unknown"; it matches none of
+     * the `rel = '...'` predicates, so nothing starts treating them as article
+     * URLs), and the copy keeps only:
+     *
+     *  - the oldest row per `(owner, href, rel)`, collapsing the duplicates the
+     *    ineffective constraint allowed — after normalisation, so a NULL row
+     *    cannot collide with an existing empty one;
+     *  - rows whose feed or entry still exists, because a link pointing at a
+     *    deleted owner would fail the foreign key on the way in and abort the
+     *    whole migration.
+     */
+    private suspend fun makeLinkRelNotNull(conn: SQLiteConnection) {
+        // The v23 shape, frozen here on purpose: a later change to
+        // [LinkTable.SCHEMA] must not change what this step produces.
+        conn.execSQL(
+            """
+            CREATE TABLE link_rebuild (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                href TEXT NOT NULL,
+                rel TEXT NOT NULL,
+                type TEXT,
+                hreflang TEXT,
+                title TEXT,
+                length TEXT,
+                feed_id TEXT REFERENCES feed(id),
+                entry_id TEXT REFERENCES entry(id),
+                ext_enclosure_download_progress REAL,
+                ext_cache_uri TEXT,
+                ext_played INTEGER NOT NULL DEFAULT 0,
+                ext_played_at TEXT,
+                UNIQUE(feed_id, href, rel),
+                UNIQUE(entry_id, href, rel),
+                CHECK ((feed_id IS NULL) <> (entry_id IS NULL))
+            ) STRICT;
+            """.trimIndent()
+        )
+        conn.execSQL(
+            """
+            INSERT INTO link_rebuild (
+                id, href, rel, type, hreflang, title, length, feed_id, entry_id,
+                ext_enclosure_download_progress, ext_cache_uri, ext_played, ext_played_at
+            )
+            SELECT
+                l.id, l.href, IFNULL(l.rel, ''), l.type, l.hreflang, l.title, l.length,
+                l.feed_id, l.entry_id, l.ext_enclosure_download_progress, l.ext_cache_uri,
+                l.ext_played, l.ext_played_at
+            FROM link l
+            JOIN (
+                SELECT MIN(id) AS id
+                FROM link
+                GROUP BY feed_id, entry_id, href, IFNULL(rel, '')
+            ) keep ON keep.id = l.id
+            WHERE (l.feed_id IS NULL OR EXISTS (SELECT 1 FROM feed f WHERE f.id = l.feed_id))
+              AND (l.entry_id IS NULL OR EXISTS (SELECT 1 FROM entry e WHERE e.id = l.entry_id));
+            """.trimIndent()
+        )
+        conn.execSQL("DROP TABLE link;")
+        conn.execSQL("ALTER TABLE link_rebuild RENAME TO link;")
     }
 
     /**
@@ -365,8 +519,13 @@ class Database(driver: SQLiteDriver, val path: String) {
                 val oldId = stmt.getText(0)
                 val newId = stmt.getText(1)
                 if (oldId.toLongOrNull() != null) continue // Miniflux keeps its numeric id.
-                if (oldId == newId || !seen.add(oldId)) continue
+                if (oldId == newId) continue
+                // Reject an unusable self link before claiming the feed: a
+                // relative or malformed first `Self` row must not stop a
+                // later, valid one from being used. The scan is ordered by
+                // link id, so the lowest-id valid self link still wins.
                 if (newId.toUrlOrNull() == null) continue
+                if (!seen.add(oldId)) continue
                 remaps += oldId to newId
             }
         }
@@ -411,31 +570,41 @@ class Database(driver: SQLiteDriver, val path: String) {
      *
      * The connection's serialization lock is held for the whole block (see
      * [LockingSQLiteConnection.transaction] on JVM/Android), so no other
-     * statement can interleave with the transaction.
+     * statement can interleave with the transaction. For the same reason
+     * **the block must not suspend** — no `delay`, no network call, no
+     * `yield`: the lock is owned by the thread that took it, and a resume on
+     * another thread would block forever. Every table method this block may
+     * call is synchronous on those targets.
      */
     suspend fun transaction(block: suspend () -> Unit) {
         withTransaction(conn, block)
     }
 
     /**
-     * Closes the underlying connection and forgets the tables, so a later
+     * Closes the underlying connection and withdraws the tables, so a later
      * [connect] opens a fresh handle. Calling it twice is a no-op.
+     *
+     * A close that arrives while [connect] is still opening or migrating the
+     * database cancels that publish: the freshly opened handle is closed and
+     * nothing is left open.
      */
     fun close() {
-        val open = connection ?: return
-        // The fields are cleared before the handle is closed: a caller that
-        // races with this one gets "connect() has not been called" instead of
-        // touching a connection that is being torn down. Statements already
-        // prepared are drained by the connection's own lock, which close()
-        // takes last.
-        connection = null
-        feedTable = null
-        entryTable = null
-        confTable = null
-        linkTable = null
-        tagTable = null
-        feedTagTable = null
-        open.close()
+        // Withdrawing the value is what makes a racing caller get
+        // "connect() has not been called" instead of touching a connection
+        // that is being torn down. Taking it out under the lock also stops a
+        // connect() that is still in flight from publishing afterwards: it
+        // compares [closeGeneration] before it does.
+        val closing = withState {
+            closeGeneration++
+            val current = open
+            open = null
+            current
+        } ?: return
+        // Closed outside the state lock: the handle's own lock drains the
+        // statements already prepared on it, which can take as long as the
+        // caller's query, and a statement being drained re-enters the state
+        // lock to fetch its tables.
+        closing.connection.close()
     }
 
     /**

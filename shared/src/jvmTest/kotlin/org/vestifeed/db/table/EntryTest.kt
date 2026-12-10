@@ -172,7 +172,7 @@ class EntryTest {
         val result = db.entry.selectById(entry.id)!!
         assertTrue(result.extRead)
         assertEquals(false, result.extReadSynced)
-        assertEquals(listOf(entry.id), db.entry.selectByReadSynced(false).map { it.id })
+        assertEquals(listOf(entry.id), db.entry.selectUnsyncedReadStates().map { it.id })
     }
 
     @Test
@@ -203,7 +203,7 @@ class EntryTest {
         val result = db.entry.selectById(entry.id)!!
         assertTrue(result.extBookmarked)
         assertEquals(false, result.extBookmarkedSynced)
-        assertEquals(listOf(entry.id), db.entry.selectByBookmarkedSynced(false).map { it.id })
+        assertEquals(listOf(entry.id), db.entry.selectUnsyncedBookmarkStates().map { it.id })
     }
 
     @Test

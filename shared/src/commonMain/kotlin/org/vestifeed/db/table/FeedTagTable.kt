@@ -11,6 +11,15 @@ class FeedTagTable(private val conn: SQLiteConnection) {
                 PRIMARY KEY (feed_id, tag_id)
             ) STRICT;
         """
+
+        /**
+         * The primary key leads with `feed_id`, so looking a tag's feeds up —
+         * and the `ON DELETE CASCADE` that runs when a tag is removed — had no
+         * index to seek with and scanned the whole table.
+         */
+        const val TAG_INDEX = """
+            CREATE INDEX index_feed_tag_by_tag ON feed_tag(tag_id);
+        """
     }
 
     suspend fun insert(feedId: String, tagId: String) {

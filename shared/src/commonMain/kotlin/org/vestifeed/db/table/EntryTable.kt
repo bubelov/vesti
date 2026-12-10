@@ -81,9 +81,63 @@ class EntryTable(private val conn: SQLiteConnection) {
          *
          * Instants are stored as ISO-8601 UTC text, so their lexicographic
          * order is their chronological order.
+         *
+         * Every list query breaks `published` ties on `rowid DESC`, the most
+         * recently inserted row first — a bulk-imported feed has hundreds of
+         * entries sharing one second, and without a tiebreaker their order is
+         * whatever the scan happens to produce. The rowid is an index's
+         * implicit last key, so the tiebreaker costs no sort: SQLite scans the
+         * index backwards and gets `published DESC, rowid DESC` for free.
          */
         const val UNREAD_LIST_INDEX = """
             CREATE INDEX index_entry_unread_list ON entry(ext_bookmarked, ext_read, published);
+        """
+
+        /**
+         * Index for the push path ([selectUnsyncedReadStates]), which sends the
+         * local read changes the server has not seen yet. It is the hot query
+         * of that path: `Sync.pushInBackground` runs it after every read
+         * toggle, and without an index each one scanned — and sorted — the
+         * whole entry table to find a handful of pending rows.
+         *
+         * The index is partial on the pending state, so it holds one entry per
+         * pending row instead of one per entry and is empty whenever nothing
+         * is pending. SQLite only uses a partial index when it can prove the
+         * query's WHERE clause implies the index's, which is why the query
+         * spells the predicate with a literal `0` instead of a bound `?`.
+         * `id` and `ext_read` are both in the index so the scan never touches
+         * the table.
+         */
+        const val UNSYNCED_READ_INDEX = """
+            CREATE INDEX index_entry_unsynced_read ON entry(id, ext_read) WHERE ext_read_synced = 0;
+        """
+
+        /** The bookmark half of [UNSYNCED_READ_INDEX], for [selectUnsyncedBookmarkStates]. */
+        const val UNSYNCED_BOOKMARK_INDEX = """
+            CREATE INDEX index_entry_unsynced_bookmark ON entry(id, ext_bookmarked) WHERE ext_bookmarked_synced = 0;
+        """
+
+        /**
+         * Index for the OG-image queue ([selectPendingOgImageEntries]), which
+         * asks for the newest unchecked entries in publish order.
+         *
+         * The partial predicate (again spelled with a literal `0` so SQLite
+         * can match it) keeps one index entry per *unchecked* row, and its
+         * `published` key supplies the rows already ordered: the `LIMIT`
+         * stops the scan after one batch instead of sorting the table on every
+         * polling iteration.
+         */
+        const val OG_IMAGE_PENDING_INDEX = """
+            CREATE INDEX index_entry_og_image_pending ON entry(published) WHERE ext_og_image_checked = 0;
+        """
+
+        /**
+         * Index for [countByOgImageFetchedAfter], the entries view's poll for
+         * freshly downloaded previews: a range on `ext_og_image_fetched_at`,
+         * which is the whole predicate.
+         */
+        const val OG_IMAGE_FETCHED_AT_INDEX = """
+            CREATE INDEX index_entry_og_image_fetched_at ON entry(ext_og_image_fetched_at);
         """
 
         /**
@@ -151,27 +205,6 @@ class EntryTable(private val conn: SQLiteConnection) {
             extOpenGraphImageUrl = this.getText(16),
             extOpenGraphImageFetchedAt = this.getTextOrNull(17)?.toInstantOrNull(),
             extOpenGraphImageLog = this.getText(18),
-        )
-    }
-
-    fun Entry.withoutContent(): EntryWithoutContent {
-        return EntryWithoutContent(
-            summary = summary,
-            id = id,
-            feedId = feedId,
-            title = title,
-            published = published,
-            updated = updated,
-            authorName = authorName,
-            extRead = extRead,
-            extReadSynced = extReadSynced,
-            extBookmarked = extBookmarked,
-            extBookmarkedSynced = extBookmarkedSynced,
-            extCommentsUrl = extCommentsUrl,
-            extOpenGraphImageChecked = extOpenGraphImageChecked,
-            extOpenGraphImageUrl = extOpenGraphImageUrl,
-            extOpenGraphImageFetchedAt = extOpenGraphImageFetchedAt,
-            extOpenGraphImageLog = extOpenGraphImageLog,
         )
     }
 
@@ -258,7 +291,7 @@ class EntryTable(private val conn: SQLiteConnection) {
             SELECT $LIST_COLUMNS
             $LIST_FROM
             WHERE e.feed_id = ?
-            ORDER BY e.published DESC;
+            ORDER BY e.published DESC, e.rowid DESC;
             """
         ).use { stmt ->
             stmt.bindText(1, feedId)
@@ -287,7 +320,7 @@ class EntryTable(private val conn: SQLiteConnection) {
             $LIST_FROM
             WHERE e.feed_id = ?
               AND e.ext_read = 0
-            ORDER BY e.published DESC;
+            ORDER BY e.published DESC, e.rowid DESC;
             """
         ).use { stmt ->
             stmt.bindText(1, feedId)
@@ -318,7 +351,7 @@ class EntryTable(private val conn: SQLiteConnection) {
                 $LIST_FROM
                 WHERE e.feed_id IN ($placeholders)
                   AND e.ext_read = 0 AND e.ext_bookmarked = 0
-                ORDER BY e.published DESC;
+                ORDER BY e.published DESC, e.rowid DESC;
                 """
             ).use { stmt ->
                 chunk.forEachIndexed { index, feedId ->
@@ -341,7 +374,7 @@ class EntryTable(private val conn: SQLiteConnection) {
             SELECT $LIST_COLUMNS
             $LIST_FROM
             WHERE e.ext_read = 0 AND e.ext_bookmarked = 0
-            ORDER BY e.published DESC;
+            ORDER BY e.published DESC, e.rowid DESC;
             """
         ).use { stmt ->
             return buildList {
@@ -389,35 +422,13 @@ class EntryTable(private val conn: SQLiteConnection) {
         }
     }
 
-    /**
-     * Returns the number of unread entries belonging to any feed that has
-     * been tagged with [tagId]. Matches the semantics of the feeds tab's
-     * per-feed unread badge: an entry counts as "unread" when
-     * `ext_read = 0`, regardless of whether it has been bookmarked.
-     * Returns 0 when no feed is tagged with [tagId] so the query never
-     * joins against an empty feed set.
-     */
-    suspend fun selectUnreadCountByTagId(tagId: String): Long {
-        conn.prepare(
-            """
-            SELECT COUNT(*)
-            FROM entry e
-            JOIN feed_tag ft ON ft.feed_id = e.feed_id
-            WHERE ft.tag_id = ? AND e.ext_read = 0;
-            """
-        ).use { stmt ->
-            stmt.bindText(1, tagId)
-            return if (stmt.step()) stmt.getLong(0) else 0L
-        }
-    }
-
     suspend fun selectBookmarked(): List<EntriesAdapterRow> {
         conn.prepare(
             """
             SELECT $LIST_COLUMNS
             $LIST_FROM
             WHERE e.ext_bookmarked = 1
-            ORDER BY e.published DESC;
+            ORDER BY e.published DESC, e.rowid DESC;
             """
         ).use { stmt ->
             return buildList {
@@ -471,88 +482,37 @@ class EntryTable(private val conn: SQLiteConnection) {
             }
     }
 
-    data class EntryWithoutContent(
-        val summary: String?,
-        val id: String,
-        val feedId: String,
-        val title: String,
-        val published: Instant,
-        val updated: Instant,
-        val authorName: String,
-        val extRead: Boolean,
-        val extReadSynced: Boolean,
-        val extBookmarked: Boolean,
-        val extBookmarkedSynced: Boolean,
-        val extCommentsUrl: String,
-        val extOpenGraphImageChecked: Boolean,
-        val extOpenGraphImageUrl: String,
-        val extOpenGraphImageFetchedAt: Instant?,
-        val extOpenGraphImageLog: String,
-    )
+    /**
+     * One entry whose read or bookmark state has not reached the server yet.
+     * [value] is the state to push, not the state the server holds.
+     */
+    data class UnsyncedState(val id: String, val value: Boolean)
 
-    suspend fun selectByReadSynced(extReadSynced: Boolean): List<EntryWithoutContent> {
-        conn.prepare(
-            """
-            SELECT
-                summary,
-                id,
-                feed_id,
-                title,
-                published,
-                updated,
-                author_name,
-                ext_read,
-                ext_read_synced,
-                ext_bookmarked,
-                ext_bookmarked_synced,
-                ext_comments_url,
-                ext_og_image_checked,
-                ext_og_image_url,
-                ext_og_image_fetched_at,
-                ext_og_log
-            FROM entry
-            WHERE ext_read_synced = ?
-            ORDER BY published DESC;
-            """
-        ).use { stmt ->
-            stmt.bindInt(1, if (extReadSynced) 1 else 0)
+    /**
+     * The entries whose read state the server has not been told about.
+     *
+     * The predicate is a literal `0` rather than a parameter so it matches
+     * [UNSYNCED_READ_INDEX]'s partial condition (see there); the pushed value
+     * comes from the row, so one call serves both the "mark read" and "mark
+     * unread" groups. Only the two columns the push needs are read: the full
+     * row — summary included — used to be materialised and sorted for it.
+     */
+    suspend fun selectUnsyncedReadStates(): List<UnsyncedState> {
+        conn.prepare("SELECT id, ext_read FROM entry WHERE ext_read_synced = 0;").use { stmt ->
             return buildList {
                 while (stmt.step()) {
-                    add(statementToEntryWithoutContent(stmt))
+                    add(UnsyncedState(id = stmt.getText(0), value = stmt.getInt(1) == 1))
                 }
             }
         }
     }
 
-    suspend fun selectByBookmarkedSynced(extBookmarkedSynced: Boolean): List<EntryWithoutContent> {
-        conn.prepare(
-            """
-            SELECT
-                summary,
-                id,
-                feed_id,
-                title,
-                published,
-                updated,
-                author_name,
-                ext_read,
-                ext_read_synced,
-                ext_bookmarked,
-                ext_bookmarked_synced,
-                ext_comments_url,
-                ext_og_image_checked,
-                ext_og_image_url,
-                ext_og_image_fetched_at,
-                ext_og_log
-            FROM entry
-            WHERE ext_bookmarked_synced = ?
-            ORDER BY published DESC;
-            """
-        ).use { stmt ->
-            stmt.bindInt(1, if (extBookmarkedSynced) 1 else 0)
+    /** The bookmark half of [selectUnsyncedReadStates]. */
+    suspend fun selectUnsyncedBookmarkStates(): List<UnsyncedState> {
+        conn.prepare("SELECT id, ext_bookmarked FROM entry WHERE ext_bookmarked_synced = 0;").use { stmt ->
             return buildList {
                 while (stmt.step()) {
-                    add(statementToEntryWithoutContent(stmt))
+                    add(UnsyncedState(id = stmt.getText(0), value = stmt.getInt(1) == 1))
                 }
             }
         }
@@ -706,7 +666,7 @@ class EntryTable(private val conn: SQLiteConnection) {
                   SELECT 1 FROM link l
                   WHERE l.entry_id = e.id AND l.rel = 'Alternate'
               )
-            ORDER BY e.published DESC
+            ORDER BY e.published DESC, e.rowid DESC
             LIMIT ?
             """
         ).use { stmt ->
@@ -763,27 +723,6 @@ class EntryTable(private val conn: SQLiteConnection) {
         )
     }
 
-    private fun statementToEntryWithoutContent(stmt: SQLiteStatement): EntryWithoutContent {
-        return EntryWithoutContent(
-            summary = stmt.getTextOrNull(0),
-            id = stmt.getTextOrNull(1) ?: "",
-            feedId = stmt.getTextOrNull(2) ?: "",
-            title = stmt.getTextOrNull(3) ?: "",
-            published = stmt.getTextOrNull(4)?.toInstantOrNull() ?: Clock.System.now(),
-            updated = stmt.getTextOrNull(5)?.toInstantOrNull() ?: Clock.System.now(),
-            authorName = stmt.getTextOrNull(6) ?: "",
-            extRead = stmt.getInt(7) == 1,
-            extReadSynced = stmt.getInt(8) == 1,
-            extBookmarked = stmt.getInt(9) == 1,
-            extBookmarkedSynced = stmt.getInt(10) == 1,
-            extCommentsUrl = stmt.getTextOrNull(11) ?: "",
-            extOpenGraphImageChecked = stmt.getInt(12) == 1,
-            extOpenGraphImageUrl = stmt.getTextOrNull(13) ?: "",
-            extOpenGraphImageFetchedAt = stmt.getTextOrNull(14)?.toInstantOrNull(),
-            extOpenGraphImageLog = stmt.getTextOrNull(15) ?: "[]",
-        )
-    }
-
     data class SelectByQuery(
         override val id: String,
         override val extBookmarked: Boolean,
@@ -810,7 +749,7 @@ class EntryTable(private val conn: SQLiteConnection) {
             WHERE e.title LIKE ? ESCAPE '\'
                OR e.summary LIKE ? ESCAPE '\'
                OR e.content_text LIKE ? ESCAPE '\'
-            ORDER BY e.published DESC
+            ORDER BY e.published DESC, e.rowid DESC
             LIMIT 500
         """.trimIndent()
 

@@ -1,3 +1,11 @@
+/*
+ * This file is duplicated verbatim in androidMain and jvmMain on purpose: it
+ * implements `SQLiteConnection`, whose `prepare` (and `close`) are `suspend` in
+ * the common API because the web driver is asynchronous, while both non-web
+ * targets expose synchronous overrides. A common implementation therefore
+ * cannot compile for any target — keep the two copies in step.
+ */
+
 package org.vestifeed.db
 
 import androidx.sqlite.SQLiteConnection
@@ -10,10 +18,10 @@ import org.vestifeed.platform.PlatformLock
  *
  * The app shares one connection between the UI's reads and the background
  * sync / OpenGraph-image writers, all of which run on the multi-threaded
- * [kotlinx.coroutines.Dispatchers.IO]. Android renders query results into a
- * `CursorWindow` that is refilled lazily as the cursor advances; a write
- * committed on another thread between two refills changes the window's row
- * count underneath the cursor, so the next `step()`/`get*()` throws
+ * `Dispatchers.IO`. Android renders query results into a `CursorWindow` that is
+ * refilled lazily as the cursor advances; a write committed on another thread
+ * between two refills changes the window's row count underneath the cursor, so
+ * the next `step()`/`get*()` throws
  * `IllegalStateException: Couldn't read row N, col M from CursorWindow`.
  *
  * Holding [lock] for the whole lifetime of a prepared statement (from
@@ -26,6 +34,10 @@ import org.vestifeed.platform.PlatformLock
  * not thread-safe at all, e.g. `BundledSQLiteDriver` (which is why this lives
  * here instead of relying on `AndroidSQLiteDriver`'s advertised connection
  * pool).
+ *
+ * This is the only place that needs the platform lock: the bare wasm
+ * connection is single-threaded and is returned unwrapped (see
+ * `openDatabaseConnection`).
  */
 internal class LockingSQLiteConnection(
     private val delegate: SQLiteConnection,
@@ -66,6 +78,15 @@ internal class LockingSQLiteConnection(
      * interleave with. Nested [prepare] calls re-enter [lock] and therefore
      * join the same transaction instead of deadlocking. Nested [transaction]
      * calls also join the outer transaction rather than starting their own.
+     *
+     * **The block must not suspend.** The signature is `suspend` only because
+     * the wasm target's driver is asynchronous; [lock] itself is owned by a
+     * thread (a `ReentrantLock` on JVM and Android), and everything reached
+     * from here is synchronous on those targets. If a suspension point were
+     * added inside the block, the coroutine could resume on another thread and
+     * then block forever in `prepare()` on a lock the original thread still
+     * holds. Callers must stay with the synchronous SQLite API they are given:
+     * no `delay`, no network, no `yield`.
      */
     suspend fun <T> transaction(block: suspend () -> T): T {
         lock.lock()
@@ -106,22 +127,30 @@ internal class LockingSQLiteConnection(
  *
  * When the connection is a [LockingSQLiteConnection] this takes the
  * serialization lock for the whole transaction, so concurrent writers cannot
- * observe (or mutate) the in-flight state. The fallback keeps the historical
- * manual BEGIN/COMMIT behaviour for bare connections (e.g. hand-built test
- * doubles).
+ * observe (or mutate) the in-flight state, and the block must not suspend
+ * (see [LockingSQLiteConnection.transaction]). The fallback serves bare
+ * connections (e.g. hand-built test doubles): they carry no per-connection
+ * state to count depth with, so the fallback nests through a savepoint. A
+ * nested call then joins the enclosing transaction instead of issuing a second
+ * `BEGIN`, which SQLite rejects with "cannot start a transaction within a
+ * transaction".
  */
 internal suspend fun <T> SQLiteConnection.transaction(block: suspend () -> T): T {
     if (this is LockingSQLiteConnection) {
         return this.transaction(block)
     }
-    execSQL("BEGIN TRANSACTION;")
+    // SQLite stacks savepoints that share a name and binds each control
+    // statement to the most recent one, so one name works at any depth; the
+    // outermost `RELEASE` is the commit.
+    execSQL("SAVEPOINT vesti_transaction;")
     try {
         val result = block()
-        execSQL("COMMIT;")
+        execSQL("RELEASE vesti_transaction;")
         return result
     } catch (e: Throwable) {
         try {
-            execSQL("ROLLBACK;")
+            execSQL("ROLLBACK TO vesti_transaction;")
+            execSQL("RELEASE vesti_transaction;")
         } catch (_: Throwable) {
             // Ignored: the original exception is already on its way out.
         }

@@ -72,6 +72,17 @@ class DatabaseMigrationTest {
         execSQL("ALTER TABLE conf DROP COLUMN deepseek_api_key;")
     }
 
+    /**
+     * The `tag` / `feed_tag` tables, which every schema from v5 on has: the
+     * v4→v5 step creates them, and the later chain keeps indexing them (the
+     * v21→v22 step adds `index_feed_tag_by_tag`). A fixture that boots at v5
+     * or above must therefore carry both.
+     */
+    private fun SQLiteConnection.tagTablesFromV5() {
+        execSQL(TagTable.SCHEMA)
+        execSQL(FeedTagTable.SCHEMA)
+    }
+
     @Test
     fun migrate_v1ToV2_addsEntryBodyFontSizeColumn() = runBlocking<Unit> {
         val driver = BundledSQLiteDriver()
@@ -309,6 +320,7 @@ class DatabaseMigrationTest {
             conn.execSQL(FEED_SCHEMA_V16)
             conn.execSQL(ENTRY_SCHEMA_V8)
             conn.execSQL(LINK_SCHEMA_V7)
+            conn.tagTablesFromV5()
 
             val v5Schema = """
                 CREATE TABLE conf (
@@ -420,7 +432,14 @@ class DatabaseMigrationTest {
             conn.execSQL(FEED_SCHEMA_V16)
             conn.execSQL(ENTRY_SCHEMA_V8)
             conn.execSQL(LINK_SCHEMA_V7)
+            conn.tagTablesFromV5()
             conn.execSQL(confSchemaV7)
+
+            // The link needs its feed: the v22→v23 rebuild drops links whose
+            // owner is missing (they could not have been written through the
+            // app, which always runs with foreign keys on), and this fixture
+            // would otherwise lose the row it is about to assert on.
+            conn.execSQL("INSERT INTO feed (id, title) VALUES ('f1', 'Feed');")
 
             conn.prepare(
                 """
@@ -463,7 +482,8 @@ class DatabaseMigrationTest {
         driver.open(dbFile.absolutePath).use { conn ->
             conn.execSQL(FEED_SCHEMA_V16)
             conn.execSQL(ENTRY_SCHEMA_V8)
-            conn.execSQL(LINK_SCHEMA_V7)
+            conn.execSQL(LINK_SCHEMA_V8)
+            conn.tagTablesFromV5()
             conn.execSQL(confSchemaV7)
 
             conn.execSQL("PRAGMA user_version=8;")
@@ -497,7 +517,7 @@ class DatabaseMigrationTest {
             conn.execSQL(ENTRY_SCHEMA_V8)
             // A real v9 database has the ext_og_log column added by v8→v9.
             conn.execSQL("ALTER TABLE entry ADD COLUMN ext_og_log TEXT NOT NULL DEFAULT '[]';")
-            conn.execSQL(LINK_SCHEMA_V7)
+            conn.execSQL(LINK_SCHEMA_V8)
             conn.execSQL(TagTable.SCHEMA)
             conn.execSQL(FeedTagTable.SCHEMA)
 
@@ -877,6 +897,64 @@ class DatabaseMigrationTest {
     }
 
     /**
+     * A `Self` link that cannot serve as an identity — a relative `href`, or
+     * any non-HTTP scheme — must not claim the feed before a later, valid
+     * `Self` link is considered. The scan is ordered by link id, so the first
+     * row is the only one the migration used to look at; rejecting it there
+     * left the feed keyed by its old site link.
+     */
+    @Test
+    fun migrate_v17ToV18_usesTheFirstValidSelfLinkNotJustTheFirstOne() = runBlocking<Unit> {
+        val driver = BundledSQLiteDriver()
+        val oldFeedId = "https://example.com/"
+        val validSelfHref = "https://example.com/feed.xml"
+        driver.open(dbFile.absolutePath).use { conn ->
+            conn.execSQL(FeedTable.SCHEMA)
+            conn.execSQL(EntryTable.SCHEMA)
+            conn.execSQL(LinkTable.SCHEMA)
+            conn.confSchemaBeforeV19()
+            conn.execSQL(TagTable.SCHEMA)
+            conn.execSQL(FeedTagTable.SCHEMA)
+            conn.execSQL(EntryTable.UNREAD_INDEX)
+            conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
+            conn.execSQL("PRAGMA user_version=17;")
+
+            FeedTable(conn).insertOrReplace(
+                FeedTable.Feed(
+                    id = oldFeedId,
+                    title = "Example",
+                    extOpenEntriesInBrowser = true,
+                    extShowPreviewImages = null,
+                ),
+            )
+            LinkTable(conn).insertForFeed(
+                oldFeedId,
+                listOf(
+                    // Relative, so `toUrlOrNull()` rejects it as a feed id, and
+                    // it holds the lowest link id — the row the migration sees
+                    // first.
+                    migrationLink(oldFeedId, "/feed.xml", AtomLinkRel.Self),
+                    migrationLink(oldFeedId, validSelfHref, AtomLinkRel.Self),
+                    migrationLink(oldFeedId, oldFeedId, AtomLinkRel.Alternate),
+                ),
+            )
+            EntryTable(conn).insertOrReplace(
+                listOf(migrationEntry(id = "entry-1", feedId = oldFeedId)),
+            )
+        }
+
+        val db = Database(driver, dbFile.absolutePath)
+        db.connect()
+
+        assertNull(db.feed.selectById(oldFeedId))
+        val migrated = db.feed.selectById(validSelfHref)!!
+        assertEquals("Example", migrated.title)
+        assertEquals(true, migrated.extOpenEntriesInBrowser)
+        assertEquals(validSelfHref, db.entry.selectById("entry-1")!!.feedId)
+        assertEquals(3, db.link.selectByFeedId(validSelfHref).size)
+    }
+
+    /**
      * v19 adds the per-user DeepSeek key that the reader's experimental AI
      * actions spend. Null until one is entered, which is also what keeps those
      * actions hidden.
@@ -983,6 +1061,87 @@ class DatabaseMigrationTest {
         assertEquals(Database.SCHEMA_VERSION, db.readStats().version)
     }
 
+    /**
+     * v23 makes `link.rel` `NOT NULL`. SQLite skips NULLs in a UNIQUE index,
+     * so until then the same link could be stored twice and
+     * `ON CONFLICT(feed_id, href, rel)` never matched for a rel-less row.
+     *
+     * The rebuild has to repair what the old constraint allowed: the duplicate
+     * pair collapses to its oldest row, historical NULLs become the empty rel
+     * (which matches no `rel = '...'` predicate), a row that already used the
+     * empty rel is kept over a NULL twin, and a link whose owner is gone is
+     * dropped rather than aborting the foreign key check.
+     */
+    @Test
+    fun migrate_v22ToV23_makesLinkRelNotNull() = runBlocking<Unit> {
+        val driver = BundledSQLiteDriver()
+        driver.open(dbFile.absolutePath).use { conn ->
+            conn.execSQL(FeedTable.SCHEMA)
+            conn.execSQL(EntryTable.SCHEMA)
+            conn.execSQL(LINK_SCHEMA_V8)
+            conn.execSQL(ConfTable.SCHEMA)
+            conn.execSQL(TagTable.SCHEMA)
+            conn.execSQL(FeedTagTable.SCHEMA)
+            conn.execSQL(EntryTable.FEED_INDEX)
+            conn.execSQL(EntryTable.UNREAD_INDEX)
+            conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
+            conn.execSQL(EntryTable.UNSYNCED_READ_INDEX)
+            conn.execSQL(EntryTable.UNSYNCED_BOOKMARK_INDEX)
+            conn.execSQL(EntryTable.OG_IMAGE_PENDING_INDEX)
+            conn.execSQL(EntryTable.OG_IMAGE_FETCHED_AT_INDEX)
+            conn.execSQL(ConfTable.SINGLETON_INDEX)
+            conn.execSQL(FeedTagTable.TAG_INDEX)
+
+            conn.execSQL("INSERT INTO feed (id, title) VALUES ('f1', 'Feed');")
+            EntryTable(conn).insertOrReplace(listOf(migrationEntry(id = "e1", feedId = "f1")))
+
+            conn.execSQL(
+                """
+                INSERT INTO link (href, rel, entry_id, ext_played) VALUES
+                    ('https://example.com/a', NULL, 'e1', 1),
+                    ('https://example.com/a', NULL, 'e1', 1),
+                    ('https://example.com/a', '',   'e1', 0),
+                    ('https://example.com/b', NULL, 'e1', 0),
+                    ('https://example.com/c', NULL, 'gone', 0);
+                """.trimIndent()
+            )
+            conn.execSQL("INSERT INTO link (href, rel, feed_id) VALUES ('https://example.com/feed.xml', 'Self', 'f1');")
+
+            conn.execSQL("PRAGMA user_version=22;")
+        }
+
+        val db = Database(driver, dbFile.absolutePath)
+        db.connect()
+
+        // The duplicate pair keeps its oldest row, which carried the played
+        // flag; the empty-rel twin and the orphan are gone.
+        val entryLinks = db.link.selectByEntryId("e1")
+        assertEquals(
+            listOf("https://example.com/a", "https://example.com/b"),
+            entryLinks.map { it.href },
+        )
+        assertEquals(true, entryLinks.first().extPlayed)
+        assertEquals(
+            listOf(AtomLinkRel.Custom(""), AtomLinkRel.Custom("")),
+            entryLinks.map { it.rel },
+        )
+        assertEquals(AtomLinkRel.Self, db.link.selectByFeedId("f1").single().rel)
+
+        // And the column now rejects what the model no longer produces.
+        BundledSQLiteDriver().open(dbFile.absolutePath).use { conn ->
+            val nullRel = runCatching {
+                conn.execSQL("INSERT INTO link (href, rel, entry_id) VALUES ('x', NULL, 'e1');")
+            }
+            assertTrue("rel must be NOT NULL after the rebuild", nullRel.isFailure)
+            val duplicate = runCatching {
+                conn.execSQL(
+                    "INSERT INTO link (href, rel, entry_id) VALUES ('https://example.com/a', '', 'e1');",
+                )
+            }
+            assertTrue("the rebuilt unique index must see empty rels", duplicate.isFailure)
+        }
+    }
+
     @Test
     fun freshDatabase_createsTheUnreadIndex() = runBlocking<Unit> {
         val db = Database(BundledSQLiteDriver(), dbFile.absolutePath)
@@ -992,6 +1151,46 @@ class DatabaseMigrationTest {
         assertEquals(1, countIndexes("index_entry_unread_list"))
         assertEquals(1, countIndexes("index_entry_by_feed"))
         assertEquals(1, countIndexes("index_conf_singleton"))
+        assertEquals(1, countIndexes("index_entry_unsynced_read"))
+        assertEquals(1, countIndexes("index_entry_unsynced_bookmark"))
+        assertEquals(1, countIndexes("index_entry_og_image_pending"))
+        assertEquals(1, countIndexes("index_entry_og_image_fetched_at"))
+        assertEquals(1, countIndexes("index_feed_tag_by_tag"))
+        assertEquals(Database.SCHEMA_VERSION, db.readStats().version)
+    }
+
+    /**
+     * v22 indexes the queries that had none: the read/bookmark push that runs
+     * after every toggle, the OG-image queue and its poll, and the tag side of
+     * `feed_tag`.
+     */
+    @Test
+    fun migrate_v21ToV22_addsTheQueueAndPushIndexes() = runBlocking<Unit> {
+        val driver = BundledSQLiteDriver()
+        driver.open(dbFile.absolutePath).use { conn ->
+            conn.execSQL(FeedTable.SCHEMA)
+            conn.execSQL(EntryTable.SCHEMA)
+            conn.execSQL(LinkTable.SCHEMA)
+            conn.execSQL(ConfTable.SCHEMA)
+            conn.execSQL(TagTable.SCHEMA)
+            conn.execSQL(FeedTagTable.SCHEMA)
+            conn.execSQL(EntryTable.FEED_INDEX)
+            conn.execSQL(EntryTable.UNREAD_INDEX)
+            conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
+            conn.execSQL(ConfTable.SINGLETON_INDEX)
+            conn.execSQL("PRAGMA user_version=21;")
+        }
+
+        assertEquals(0, countIndexes("index_entry_unsynced_read"))
+
+        val db = Database(driver, dbFile.absolutePath)
+        db.connect()
+
+        assertEquals(1, countIndexes("index_entry_unsynced_read"))
+        assertEquals(1, countIndexes("index_entry_unsynced_bookmark"))
+        assertEquals(1, countIndexes("index_entry_og_image_pending"))
+        assertEquals(1, countIndexes("index_entry_og_image_fetched_at"))
+        assertEquals(1, countIndexes("index_feed_tag_by_tag"))
         assertEquals(Database.SCHEMA_VERSION, db.readStats().version)
     }
 

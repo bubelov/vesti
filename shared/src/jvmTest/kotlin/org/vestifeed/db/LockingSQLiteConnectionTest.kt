@@ -123,6 +123,65 @@ class LockingSQLiteConnectionTest {
         conn.close()
     }
 
+    /**
+     * A bare connection (the fallback path, which hand-built test doubles use)
+     * must nest like the wrapped one. A second `BEGIN` on the same connection
+     * is an error, so `ConfTable.update` — which opens its own transaction —
+     * used to fail when called from inside an outer one.
+     */
+    @Test
+    fun bareConnectionTransactionsNest() = runBlocking<Unit> {
+        driver.open(":memory:").use { conn ->
+            conn.execSQL("CREATE TABLE t (id INTEGER PRIMARY KEY);")
+
+            conn.transaction {
+                conn.execSQL("INSERT INTO t (id) VALUES (1);")
+                conn.transaction {
+                    conn.execSQL("INSERT INTO t (id) VALUES (2);")
+                }
+                conn.execSQL("INSERT INTO t (id) VALUES (3);")
+            }
+
+            conn.prepare("SELECT COUNT(*) FROM t;").use { stmt ->
+                Assert.assertTrue(stmt.step())
+                Assert.assertEquals("nested work must join the outer commit", 3L, stmt.getLong(0))
+            }
+        }
+    }
+
+    /**
+     * A failure inside the nest must leave the connection exactly as it was:
+     * nothing written, and no transaction or savepoint left open behind it.
+     */
+    @Test
+    fun bareConnectionNestedFailureRollsBackEverything() = runBlocking<Unit> {
+        driver.open(":memory:").use { conn ->
+            conn.execSQL("CREATE TABLE t (id INTEGER PRIMARY KEY);")
+
+            var threw = false
+            try {
+                conn.transaction {
+                    conn.execSQL("INSERT INTO t (id) VALUES (1);")
+                    conn.transaction {
+                        conn.execSQL("INSERT INTO t (id) VALUES (2);")
+                        error("boom")
+                    }
+                }
+            } catch (_: IllegalStateException) {
+                threw = true
+            }
+
+            Assert.assertTrue("nested failure should have propagated", threw)
+            conn.prepare("SELECT COUNT(*) FROM t;").use { stmt ->
+                Assert.assertTrue(stmt.step())
+                Assert.assertEquals("a failed nest must undo everything", 0L, stmt.getLong(0))
+            }
+            // A dangling savepoint would keep the connection inside a
+            // transaction; this insert must land in autocommit.
+            conn.execSQL("INSERT INTO t (id) VALUES (4);")
+        }
+    }
+
     @Test
     fun concurrentStatementsAreSerializedWithoutDeadlock() {
         val conn = LockingSQLiteConnection(driver.open(":memory:"))
