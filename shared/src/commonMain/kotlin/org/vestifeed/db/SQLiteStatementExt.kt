@@ -17,6 +17,19 @@ fun SQLiteStatement.bindBooleanOrNull(index: Int, value: Boolean?) {
     if (value == null) bindNull(index) else bindInt(index, if (value) 1 else 0)
 }
 
+/**
+ * Binds [value] as a number, which is what a `REAL` column holds. Passing the
+ * text form instead (`value.toString()`) only works while SQLite can convert
+ * it losslessly, and a `STRICT` table rejects the values it cannot — `NaN` and
+ * `Infinity` have no numeric spelling.
+ */
+fun SQLiteStatement.bindDoubleOrNull(index: Int, value: Double?) {
+    if (value == null) bindNull(index) else bindDouble(index, value)
+}
+
+fun SQLiteStatement.getDoubleOrNull(index: Int): Double? =
+    if (isNull(index)) null else getDouble(index)
+
 fun SQLiteStatement.getTextOrNull(index: Int): String? =
     if (isNull(index)) null else getText(index)
 

@@ -40,6 +40,40 @@ fun String.toInstantOrNull(): Instant? {
     return parseRfc822(raw)
 }
 
+/**
+ * How many fractional digits [toDbString] writes.
+ */
+private const val DB_FRACTION_DIGITS = 9
+
+/**
+ * Formats [this] as the fixed-width ISO-8601 UTC text the `TEXT` timestamp
+ * columns are stored in and sorted by ([toInstantOrNull] parses it back).
+ *
+ * [Instant.toString] omits the fractional part when the nanosecond field is
+ * zero and otherwise emits 3, 6 or 9 digits, so instants within one second can
+ * be written with different widths. The schema compares and orders those
+ * columns as text (see `EntryTable.UNREAD_LIST_INDEX`), where a shorter form
+ * sorts after a wider one — `…:09.123Z` < `…:09Z`, because `'.' < 'Z'` — which
+ * is the opposite of the instants' real order. Padding every value to nine
+ * digits makes text order equal time order.
+ */
+fun Instant.toDbString(): String {
+    val iso = toString()
+    // An Instant has no offset: `toString` always ends with 'Z'.
+    val secondsEnd = iso.length - 1
+    val dot = iso.indexOf('.')
+    val seconds = if (dot < 0) iso.substring(0, secondsEnd) else iso.substring(0, dot)
+    val fraction = if (dot < 0) "" else iso.substring(dot + 1, secondsEnd)
+
+    return buildString(seconds.length + DB_FRACTION_DIGITS + 2) {
+        append(seconds)
+        append('.')
+        append(fraction)
+        repeat(DB_FRACTION_DIGITS - fraction.length) { append('0') }
+        append('Z')
+    }
+}
+
 private val NAIVE_DATE_TIME = Regex(
     """^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?$""",
 )

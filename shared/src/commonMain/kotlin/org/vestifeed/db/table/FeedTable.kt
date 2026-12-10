@@ -98,6 +98,13 @@ class FeedTable(private val conn: SQLiteConnection) {
         }
     }
 
+    /**
+     * Deletes one feed row. Callers must delete its entries
+     * ([EntryTable.deleteByFeedId], after [LinkTable.deleteForFeed]) and its
+     * `feed_tag` rows first: `link.feed_id` references this row with no
+     * `ON DELETE CASCADE`, and the entries would be left behind as orphans
+     * because `entry.feed_id` carries no foreign key at all.
+     */
     suspend fun deleteById(id: String) {
         conn.prepare(
             """

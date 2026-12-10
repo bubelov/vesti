@@ -9,6 +9,7 @@ import org.vestifeed.db.SQL_VARIABLE_CHUNK_SIZE
 import org.vestifeed.db.bindTextOrNull
 import org.vestifeed.db.getBoolOrNull
 import org.vestifeed.db.getTextOrNull
+import org.vestifeed.util.toDbString
 import org.vestifeed.util.toInstant
 import org.vestifeed.util.toInstantOrNull
 import kotlin.use
@@ -79,8 +80,11 @@ class EntryTable(private val conn: SQLiteConnection) {
          * temporary B-tree. A second index on `(ext_bookmarked, published)` would
          * remove it, at the cost of another index to maintain on every sync.
          *
-         * Instants are stored as ISO-8601 UTC text, so their lexicographic
-         * order is their chronological order.
+         * Instants are stored as ISO-8601 UTC text with a fixed nine-digit
+         * fraction ([org.vestifeed.util.toDbString]), so their lexicographic
+         * order is their chronological order. The width has to be constant:
+         * `Instant.toString` drops the fraction when it is zero, and then
+         * `…:09.123Z` sorts before the earlier `…:09Z`.
          *
          * Every list query breaks `published` ties on `rowid DESC`, the most
          * recently inserted row first — a bulk-imported feed has hundreds of
@@ -239,8 +243,8 @@ class EntryTable(private val conn: SQLiteConnection) {
                 stmt.bindText(5, entry.id)
                 stmt.bindText(6, entry.feedId)
                 stmt.bindText(7, entry.title)
-                stmt.bindText(8, entry.published.toString())
-                stmt.bindText(9, entry.updated.toString())
+                stmt.bindText(8, entry.published.toDbString())
+                stmt.bindText(9, entry.updated.toDbString())
                 stmt.bindText(10, entry.authorName)
                 stmt.bindInt(11, if (entry.extRead) 1 else 0)
                 stmt.bindInt(12, if (entry.extReadSynced) 1 else 0)
@@ -249,7 +253,7 @@ class EntryTable(private val conn: SQLiteConnection) {
                 stmt.bindText(15, entry.extCommentsUrl)
                 stmt.bindInt(16, if (entry.extOpenGraphImageChecked) 1 else 0)
                 stmt.bindText(17, entry.extOpenGraphImageUrl)
-                stmt.bindText(18, entry.extOpenGraphImageFetchedAt?.toString() ?: "")
+                stmt.bindText(18, entry.extOpenGraphImageFetchedAt?.toDbString() ?: "")
                 stmt.bindText(19, entry.extOpenGraphImageLog)
                 stmt.step()
                 stmt.reset()
@@ -556,7 +560,7 @@ class EntryTable(private val conn: SQLiteConnection) {
         conn.prepare("UPDATE entry SET ext_og_image_url = ?, ext_og_image_fetched_at = ?, ext_og_image_checked = 1 WHERE id = ?;")
             .use { stmt ->
                 stmt.bindText(1, extOgImageUrl)
-                stmt.bindText(2, extOgImageFetchedAt.toString())
+                stmt.bindText(2, extOgImageFetchedAt.toDbString())
                 stmt.bindText(3, id)
                 stmt.step()
             }
@@ -574,7 +578,7 @@ class EntryTable(private val conn: SQLiteConnection) {
             WHERE ext_og_image_fetched_at > ? AND ext_og_image_fetched_at != ''
             """,
         ).use { stmt ->
-            stmt.bindText(1, since.toString())
+            stmt.bindText(1, since.toDbString())
             return if (stmt.step()) stmt.getLong(0) else 0L
         }
     }
@@ -610,6 +614,14 @@ class EntryTable(private val conn: SQLiteConnection) {
             }
     }
 
+    /**
+     * Deletes a feed's entries. Callers must delete the links first
+     * ([org.vestifeed.db.table.LinkTable.deleteForFeed] removes the feed's own
+     * links and its entries' in one statement): `link.entry_id` references
+     * these rows with no `ON DELETE CASCADE`, so a delete that runs before it
+     * trips the foreign key. `entry.feed_id` has no foreign key at all, so
+     * nothing enforces the order.
+     */
     suspend fun deleteByFeedId(feedId: String) {
         conn.prepare("DELETE FROM entry WHERE feed_id = ?").use { stmt ->
             stmt.bindText(1, feedId)

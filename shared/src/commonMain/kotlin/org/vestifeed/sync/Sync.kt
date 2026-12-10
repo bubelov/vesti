@@ -20,6 +20,7 @@ import org.vestifeed.backend.backend
 import org.vestifeed.db.Database
 import org.vestifeed.db.table.ConfTable
 import org.vestifeed.platform.ioDispatcher
+import org.vestifeed.util.toDbString
 import org.vestifeed.util.toInstantOrNull
 
 /** Why a full sync was started, so the UI can decide whether to react to it. */
@@ -163,7 +164,7 @@ class Sync(
                 // A wall-clock timestamp, unlike the incremental cursor, which
                 // only moves when an entry actually changed on the server.
                 val now = Clock.System.now()
-                db.conf.update { it.copy(lastSyncAt = now.toString()) }
+                db.conf.update { it.copy(lastSyncAt = now.toDbString()) }
                 _lastDuration.value = started.elapsedNow()
 
                 // The prune is deliberately outside the "did the sync work"
@@ -201,7 +202,7 @@ class Sync(
 
         try {
             if (backend.pruneDeletedEntries()) {
-                db.conf.update { it.copy(lastPruneAt = now.toString()) }
+                db.conf.update { it.copy(lastPruneAt = now.toDbString()) }
             }
         } catch (c: CancellationException) {
             throw c

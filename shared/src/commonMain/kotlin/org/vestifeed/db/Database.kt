@@ -14,9 +14,11 @@ import org.vestifeed.db.table.TagTable
 import org.vestifeed.dbstats.DbStats
 import org.vestifeed.dbstats.DbStatsReader
 import org.vestifeed.platform.PlatformLock
+import org.vestifeed.util.toDbString
+import org.vestifeed.util.toInstantOrNull
 import org.vestifeed.util.toUrlOrNull
 
-class Database(driver: SQLiteDriver, val path: String) {
+class Database(private val driver: SQLiteDriver, val path: String) {
 
     companion object {
         const val NAME = "vesti.db"
@@ -26,10 +28,8 @@ class Database(driver: SQLiteDriver, val path: String) {
          * above it was written by a newer build, and opening it would let this
          * one run statements against a schema it does not know.
          */
-        const val SCHEMA_VERSION = 23
+        const val SCHEMA_VERSION = 24
     }
-
-    private val driver = driver
 
     /**
      * Everything a live database exposes: the handle and the tables built on
@@ -411,7 +411,103 @@ class Database(driver: SQLiteDriver, val path: String) {
             conn.execSQL("PRAGMA user_version=23;")
             version = 23
         }
+
+        if (version == 23) {
+            // Instants used to be stored as `Instant.toString()`, which omits
+            // the fraction when the nanosecond part is zero and otherwise
+            // emits 3, 6 or 9 digits. The lists and the OG-image poll compare
+            // those columns as text, so their order was only right while every
+            // value in a second had the same width. Rewrite the existing rows
+            // to the fixed-width form; the schema itself does not change.
+            normaliseInstantText(conn)
+            conn.execSQL("PRAGMA user_version=24;")
+            version = 24
+        }
     }
+
+    /**
+     * Rewrites every stored instant to the fixed-width form
+     * [org.vestifeed.util.toDbString] writes, repairing the rows that v23 and
+     * earlier wrote with a varying fraction width.
+     *
+     * Nothing about the tables changes, so no rebuild is needed. Rows are
+     * collected before they are updated because SQLite leaves the behaviour
+     * undefined when a cursor's own table is written while it is being
+     * scanned; NULL and unparseable text stay as they are.
+     */
+    private suspend fun normaliseInstantText(conn: SQLiteConnection) {
+        val entries = conn.prepare(
+            "SELECT id, published, updated, ext_og_image_fetched_at FROM entry;"
+        ).use { stmt ->
+            buildList {
+                while (stmt.step()) {
+                    add(
+                        StoredEntryInstants(
+                            id = stmt.getText(0),
+                            published = stmt.getText(1),
+                            updated = stmt.getText(2),
+                            fetchedAt = stmt.getText(3),
+                        )
+                    )
+                }
+            }
+        }
+        if (entries.isNotEmpty()) {
+            conn.prepare(
+                "UPDATE entry SET published = ?, updated = ?, ext_og_image_fetched_at = ? WHERE id = ?;"
+            ).use { stmt ->
+                entries.forEach { row ->
+                    stmt.bindText(1, row.published.normalisedInstantText())
+                    stmt.bindText(2, row.updated.normalisedInstantText())
+                    stmt.bindText(3, row.fetchedAt.normalisedInstantText())
+                    stmt.bindText(4, row.id)
+                    stmt.step()
+                    stmt.reset()
+                }
+            }
+        }
+
+        val links = conn.prepare(
+            "SELECT id, ext_played_at FROM link WHERE ext_played_at IS NOT NULL;"
+        ).use { stmt ->
+            buildList {
+                while (stmt.step()) add(stmt.getLong(0) to stmt.getText(1))
+            }
+        }
+        if (links.isNotEmpty()) {
+            conn.prepare("UPDATE link SET ext_played_at = ? WHERE id = ?;").use { stmt ->
+                links.forEach { (id, playedAt) ->
+                    stmt.bindText(1, playedAt.normalisedInstantText())
+                    stmt.bindLong(2, id)
+                    stmt.step()
+                    stmt.reset()
+                }
+            }
+        }
+
+        // The conf row is a singleton and may not exist yet on a fresh install.
+        val conf = conn.prepare("SELECT last_sync_at, last_prune_at FROM conf;").use { stmt ->
+            if (stmt.step()) stmt.getTextOrNull(0) to stmt.getTextOrNull(1) else null
+        }
+        if (conf != null) {
+            conn.prepare("UPDATE conf SET last_sync_at = ?, last_prune_at = ?;").use { stmt ->
+                stmt.bindTextOrNull(1, conf.first?.normalisedInstantText())
+                stmt.bindTextOrNull(2, conf.second?.normalisedInstantText())
+                stmt.step()
+            }
+        }
+    }
+
+    /** Reformats one stored instant; text that does not parse is left alone. */
+    private fun String.normalisedInstantText(): String =
+        toInstantOrNull()?.toDbString() ?: this
+
+    private class StoredEntryInstants(
+        val id: String,
+        val published: String,
+        val updated: String,
+        val fetchedAt: String,
+    )
 
     /**
      * Rebuilds `link` so that `rel` cannot be NULL, which is what makes

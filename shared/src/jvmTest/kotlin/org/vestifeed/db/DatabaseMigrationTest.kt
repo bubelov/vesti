@@ -1142,6 +1142,79 @@ class DatabaseMigrationTest {
         }
     }
 
+    /**
+     * v24 gives every stored instant a fixed nine-digit fraction.
+     *
+     * Until then the width followed `Instant.toString`, which omits the
+     * fraction when the nanosecond field is zero. The lists and the OG-image
+     * poll compare those columns as text, where the shorter form sorts after
+     * the wider one — so the later `…:09.123Z` came out *before* `…:09Z`, and
+     * a preview fetched at `…:09.5Z` was not counted as newer than `…:09Z`.
+     */
+    @Test
+    fun migrate_v23ToV24_normalisesStoredInstantText() = runBlocking<Unit> {
+        val driver = BundledSQLiteDriver()
+        driver.open(dbFile.absolutePath).use { conn ->
+            conn.execSQL(FeedTable.SCHEMA)
+            conn.execSQL(EntryTable.SCHEMA)
+            conn.execSQL(LinkTable.SCHEMA)
+            conn.execSQL(ConfTable.SCHEMA)
+            conn.execSQL(TagTable.SCHEMA)
+            conn.execSQL(FeedTagTable.SCHEMA)
+            conn.execSQL(ConfTable.SINGLETON_INDEX)
+
+            conn.execSQL("INSERT INTO feed (id, title) VALUES ('f1', 'Feed');")
+            conn.execSQL(
+                """
+                INSERT INTO entry (
+                    content_type, content_src, content_text, summary, id, feed_id,
+                    title, published, updated, author_name, ext_read,
+                    ext_read_synced, ext_bookmarked, ext_bookmarked_synced,
+                    ext_comments_url, ext_og_image_checked, ext_og_image_url,
+                    ext_og_image_fetched_at, ext_og_log
+                ) VALUES
+                    ('', '', '', '', 'whole', 'f1', 'Whole',
+                     '2026-01-01T00:00:09Z', '2026-01-01T00:00:09Z', '',
+                     0, 1, 0, 1, '', 1, '', '', '[]'),
+                    ('', '', '', '', 'fraction', 'f1', 'Fraction',
+                     '2026-01-01T00:00:09.123Z', '2026-01-01T00:00:09.123Z', '',
+                     0, 1, 0, 1, '', 1, 'https://example.com/img.png',
+                     '2026-01-01T00:00:09.5Z', '[]');
+                """.trimIndent()
+            )
+            conn.execSQL(
+                "INSERT INTO link (href, rel, entry_id, ext_played_at) " +
+                    "VALUES ('https://example.com/a', 'Enclosure', 'fraction', '2026-01-01T00:00:09Z');"
+            )
+            ConfTable(conn).insert(
+                ConfTable.defaultConf().copy(
+                    lastSyncAt = "2026-01-01T00:00:09Z",
+                    lastPruneAt = "2026-01-01T00:00:09.5Z",
+                )
+            )
+
+            conn.execSQL("PRAGMA user_version=23;")
+        }
+
+        val db = Database(driver, dbFile.absolutePath)
+        db.connect()
+
+        // The fractional row is the later one; with the old text it came first.
+        assertEquals(listOf("fraction", "whole"), db.entry.selectUnread().map { it.id })
+
+        // A preview fetched at :09.500 is after :09.000, so the poll must count
+        // it — the unnormalised text compared as smaller than its reference.
+        assertEquals(1L, db.entry.countByOgImageFetchedAfter(Instant.parse("2026-01-01T00:00:09Z")))
+
+        assertEquals("2026-01-01T00:00:09.000000000Z", db.conf.select().lastSyncAt)
+        assertEquals("2026-01-01T00:00:09.500000000Z", db.conf.select().lastPruneAt)
+        assertEquals(
+            Instant.parse("2026-01-01T00:00:09Z"),
+            db.link.selectByEntryId("fraction").single().extPlayedAt,
+        )
+        assertEquals(Database.SCHEMA_VERSION, db.readStats().version)
+    }
+
     @Test
     fun freshDatabase_createsTheUnreadIndex() = runBlocking<Unit> {
         val db = Database(BundledSQLiteDriver(), dbFile.absolutePath)

@@ -122,7 +122,15 @@ class TagTable(private val conn: SQLiteConnection) {
         conn.execSQL("DELETE FROM tag;")
     }
 
-    private fun sourceFromString(value: String): Source {
-        return Source.entries.single { it.name.lowercase() == value }
-    }
+    /**
+     * The stored source, or [Source.Embedded] for a value this build does not
+     * know.
+     *
+     * Lenient on purpose: a tag written by a newer build must not make the
+     * tag list throw, and `Embedded` is the safe guess — `MinifluxSync` only
+     * ever rewrites tags marked `Miniflux`, so an unknown tag stays local
+     * instead of being deleted as a category the server dropped.
+     */
+    private fun sourceFromString(value: String): Source =
+        Source.entries.firstOrNull { it.name.lowercase() == value } ?: Source.Embedded
 }

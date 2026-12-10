@@ -70,6 +70,7 @@ class ConfTable(private val conn: SQLiteConnection) {
             language = null,
             lastSyncAt = null,
             lastPruneAt = null,
+            deepSeekApiKey = null,
         )
     }
 
@@ -132,9 +133,10 @@ class ConfTable(private val conn: SQLiteConnection) {
         // callers that predate this field source-compatible.
         val language: String? = null,
         // Wall-clock instant of the last successful sync, or null before the
-        // first one. Unlike minifluxIncrementalSyncTimestamp (a server-side
-        // changed_at cursor that may not move at all when nothing changed),
-        // this is refreshed after every completed sync.
+        // first one, as the fixed-width text of Instant.toDbString (the same
+        // form the entry timestamps use). Unlike minifluxIncrementalSyncTimestamp
+        // (a server-side changed_at cursor that may not move at all when
+        // nothing changed), this is refreshed after every completed sync.
         val lastSyncAt: String? = null,
         // Wall-clock instant of the last deleted-entry reconcile with the
         // server, or null when it has never run. Used to schedule the prune at
@@ -163,7 +165,7 @@ class ConfTable(private val conn: SQLiteConnection) {
             }
     }
 
-    fun SQLiteStatement.toConf(): Conf = Conf(
+    private fun SQLiteStatement.toConf(): Conf = Conf(
         backend = getBackendOrNull(0),
         minifluxUrl = getTextOrNull(1),
         minifluxToken = getTextOrNull(2),
@@ -246,9 +248,19 @@ class ConfTable(private val conn: SQLiteConnection) {
         conn.execSQL("DELETE FROM conf")
     }
 
-    fun SQLiteStatement.getBackendOrNull(index: Int): Backend? =
-        if (isNull(index)) null else Backend.entries.single { it.name.lowercase() == getText(index) }
+    /**
+     * The stored backend, or null when the column is empty or names a backend
+     * this build does not know.
+     *
+     * Lenient on purpose: a value written by a newer build (a backend we have
+     * no code for) must not throw from the settings read that every screen
+     * performs. Reporting "not configured" is the honest answer — the app then
+     * shows the sign-in screen instead of crashing — and it mirrors what
+     * [getEntriesView] already does for an unknown view.
+     */
+    private fun SQLiteStatement.getBackendOrNull(index: Int): Backend? =
+        if (isNull(index)) null else Backend.entries.firstOrNull { it.name.lowercase() == getText(index) }
 
-    fun SQLiteStatement.getEntriesView(index: Int): EntriesView =
+    private fun SQLiteStatement.getEntriesView(index: Int): EntriesView =
         EntriesView.entries.firstOrNull { it.name.lowercase() == getText(index) } ?: EntriesView.Cards
 }

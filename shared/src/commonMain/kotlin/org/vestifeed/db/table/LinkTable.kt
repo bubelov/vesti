@@ -6,9 +6,12 @@ import androidx.sqlite.execSQL
 import kotlin.time.Clock
 import kotlin.time.Instant
 import org.vestifeed.db.SQL_VARIABLE_CHUNK_SIZE
+import org.vestifeed.db.bindDoubleOrNull
 import org.vestifeed.db.bindTextOrNull
+import org.vestifeed.db.getDoubleOrNull
 import org.vestifeed.db.getTextOrNull
 import org.vestifeed.parser.AtomLinkRel
+import org.vestifeed.util.toDbString
 import org.vestifeed.util.toInstant
 import org.vestifeed.util.toInstantOrNull
 
@@ -147,10 +150,10 @@ class LinkTable(private val conn: SQLiteConnection) {
                 stmt.bindTextOrNull(5, link.hreflang)
                 stmt.bindTextOrNull(6, link.title)
                 stmt.bindTextOrNull(7, link.length?.toString())
-                stmt.bindTextOrNull(8, link.extEnclosureDownloadProgress?.toString())
+                stmt.bindDoubleOrNull(8, link.extEnclosureDownloadProgress)
                 stmt.bindTextOrNull(9, link.extCacheUri)
                 stmt.bindLong(10, if (link.extPlayed) 1 else 0)
-                stmt.bindTextOrNull(11, link.extPlayedAt?.toString())
+                stmt.bindTextOrNull(11, link.extPlayedAt?.toDbString())
                 stmt.step()
                 stmt.reset()
             }
@@ -183,10 +186,10 @@ class LinkTable(private val conn: SQLiteConnection) {
                 stmt.bindTextOrNull(5, link.hreflang)
                 stmt.bindTextOrNull(6, link.title)
                 stmt.bindTextOrNull(7, link.length?.toString())
-                stmt.bindTextOrNull(8, link.extEnclosureDownloadProgress?.toString())
+                stmt.bindDoubleOrNull(8, link.extEnclosureDownloadProgress)
                 stmt.bindTextOrNull(9, link.extCacheUri)
                 stmt.bindLong(10, if (link.extPlayed) 1 else 0)
-                stmt.bindTextOrNull(11, link.extPlayedAt?.toString())
+                stmt.bindTextOrNull(11, link.extPlayedAt?.toDbString())
                 stmt.step()
                 stmt.reset()
             }
@@ -348,7 +351,7 @@ class LinkTable(private val conn: SQLiteConnection) {
             WHERE id = ?;
             """
         ).use { stmt ->
-            stmt.bindTextOrNull(1, progress?.toString())
+            stmt.bindDoubleOrNull(1, progress)
             stmt.bindTextOrNull(2, cacheUri)
             stmt.bindLong(3, linkId)
             stmt.step()
@@ -369,7 +372,7 @@ class LinkTable(private val conn: SQLiteConnection) {
             """
         ).use { stmt ->
             stmt.bindLong(1, if (played) 1 else 0)
-            stmt.bindTextOrNull(2, playedAt?.toString())
+            stmt.bindTextOrNull(2, playedAt?.toDbString())
             stmt.bindLong(3, linkId)
             stmt.step()
         }
@@ -486,7 +489,7 @@ class LinkTable(private val conn: SQLiteConnection) {
                             feedTitle = stmt.getText(5),
                             href = stmt.getText(6),
                             type = stmt.getText(7),
-                            extEnclosureDownloadProgress = stmt.getTextOrNull(8)?.toDoubleOrNull(),
+                            extEnclosureDownloadProgress = stmt.getDoubleOrNull(8),
                             extCacheUri = stmt.getTextOrNull(9),
                             extPlayed = stmt.getInt(10) == 1,
                             extRead = stmt.getInt(11) == 1,
@@ -526,7 +529,7 @@ class LinkTable(private val conn: SQLiteConnection) {
             id = getLong(0),
             feedId = getTextOrNull(1),
             entryId = getTextOrNull(2),
-            extEnclosureDownloadProgress = getTextOrNull(3)?.toDoubleOrNull(),
+            extEnclosureDownloadProgress = getDoubleOrNull(3),
             extCacheUri = getTextOrNull(4),
             extPlayed = getInt(5) == 1,
             extPlayedAt = getTextOrNull(6)?.toInstantOrNull(),

@@ -165,6 +165,33 @@ class LinkTest {
         assertEquals(0, db.link.selectByEntryId(entry.id).size)
     }
 
+    /**
+     * The download progress is a `REAL` column in a STRICT table, so it must
+     * be bound as a number: the text form only survives because SQLite can
+     * convert it losslessly, and a `NaN` from a player callback has no numeric
+     * spelling to convert back from.
+     */
+    @Test
+    fun updateEnclosureProgress_roundTripsTheNumber() = runBlocking<Unit> {
+        val entry = seedEntry()
+        db.link.insertForEntry(
+            entry.id,
+            listOf(createLink("https://example.com/a.mp3").copy(extEnclosureDownloadProgress = 0.125)),
+        )
+        val linkId = db.link.selectByEntryId(entry.id).single().id!!
+
+        assertEquals(0.125, db.link.selectById(linkId)?.extEnclosureDownloadProgress)
+
+        db.link.updateEnclosureProgress(linkId, 0.5, "file:///cache/a.mp3")
+
+        val updated = db.link.selectById(linkId)!!
+        assertEquals(0.5, updated.extEnclosureDownloadProgress)
+        assertEquals("file:///cache/a.mp3", updated.extCacheUri)
+
+        db.link.updateEnclosureProgress(linkId, null, null)
+        assertNull(db.link.selectById(linkId)?.extEnclosureDownloadProgress)
+    }
+
     @Test
     fun selectAllByFeedId_chunksLargeIdListsAndDeduplicates() = runBlocking<Unit> {
         val feed = createFeed()

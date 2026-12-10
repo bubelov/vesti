@@ -108,6 +108,35 @@ class EntryQueriesTest {
         assertEquals(listOf("second", "first"), db.entry.selectBookmarked().map { it.id })
     }
 
+    /**
+     * Instants are stored with a fixed nine-digit fraction so that their SQL
+     * text order is their chronological order. `Instant.toString` omits the
+     * fraction when the nanosecond field is zero, and with the old storage the
+     * later `…:09.123Z` sorted *before* `…:09Z` — the lists came out backwards
+     * for entries sharing a second.
+     */
+    @Test
+    fun insertOrReplace_ordersInstantsOfDifferentPrecisionChronologically() = runBlocking<Unit> {
+        val feed = createFeed()
+        db.feed.insertOrReplace(feed)
+        db.entry.insertOrReplace(
+            listOf(
+                entry().copy(
+                    id = "whole",
+                    feedId = feed.id,
+                    published = Instant.parse("2026-01-01T00:00:09Z"),
+                ),
+                entry().copy(
+                    id = "fraction",
+                    feedId = feed.id,
+                    published = Instant.parse("2026-01-01T00:00:09.123Z"),
+                ),
+            )
+        )
+
+        assertEquals(listOf("fraction", "whole"), db.entry.selectUnread().map { it.id })
+    }
+
     @Test
     fun selectByQuery() = runBlocking<Unit> {
         val db = db()
