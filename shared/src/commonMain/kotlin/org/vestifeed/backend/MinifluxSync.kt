@@ -40,10 +40,22 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
         val freshFeedIds = freshFeeds.map { it.id }
         val cachedFeedIds = cachedFeeds.map { it.id.toLong() }
         val deletedOnServerIds = cachedFeedIds.filterNot { freshFeedIds.contains(it) }
-        deletedOnServerIds.forEach {
-            db.link.deleteByFeedId(it.toString())
-            db.feedTag.deleteByFeedId(it.toString())
-            db.feed.deleteById(it.toString())
+        if (deletedOnServerIds.isNotEmpty()) {
+            db.transaction {
+                deletedOnServerIds.forEach { id ->
+                    val feedId = id.toString()
+                    // A feed deleted on the server takes its entries with it.
+                    // `entry.feed_id` has no foreign key, so nothing cascades;
+                    // leaving them behind would keep orphan rows in the counts
+                    // and the OG-image queue until a prune, and forever on a
+                    // server without the ID-listing endpoint. Links go first
+                    // because they reference the entries.
+                    db.link.deleteForFeed(feedId)
+                    db.entry.deleteByFeedId(feedId)
+                    db.feedTag.deleteByFeedId(feedId)
+                    db.feed.deleteById(feedId)
+                }
+            }
         }
         for (fresh in freshFeeds) {
             val feed = MinifluxMapping.toFeed(fresh)

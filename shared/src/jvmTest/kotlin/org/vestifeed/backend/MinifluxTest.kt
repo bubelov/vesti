@@ -67,6 +67,49 @@ class MinifluxTest {
     }
 
     /**
+     * A feed that disappears from the server takes its entries with it locally.
+     * They are hidden from the lists by the feed join, but they would still
+     * count in the per-feed unread badges (which do not join) and sit in the
+     * OG-image queue, and a server without the ID-listing endpoint would never
+     * prune them.
+     */
+    @Test
+    fun syncRemovesTheEntriesOfAFeedDeletedOnTheServer() = runBlocking {
+        var feeds = listOf(
+            MinifluxFeed(
+                id = 1,
+                title = "feed 1",
+                feedUrl = "https://bubelov.com/index.xml",
+                siteUrl = "https://bubelov.com/",
+                categoryId = null,
+            ),
+        )
+        var entries = listOf(
+            minifluxEntry(id = 42).copy(url = "https://bubelov.com/article"),
+        )
+
+        val api = object : FakeMinifluxApi() {
+            override suspend fun getFeeds() = feeds
+            override suspend fun getCategories() = emptyList<MinifluxCategory>()
+            override suspend fun getUnreadEntries() = entries
+            override suspend fun getStarredEntries() = emptyList<MinifluxEntry>()
+        }
+
+        val backend = Miniflux(api, db)
+        backend.sync(initial = true)
+        assertEquals(1L, db.entry.selectCount())
+        assertTrue(db.link.selectByEntryId("42").isNotEmpty())
+
+        feeds = emptyList()
+        entries = emptyList()
+        backend.sync(initial = true)
+
+        assertTrue(db.feed.selectAll().isEmpty())
+        assertEquals(0L, db.entry.selectCount())
+        assertTrue(db.link.selectByEntryId("42").isEmpty())
+    }
+
+    /**
      * The feed list used to be fetched twice per sync (once for the feeds, once
      * by the category reconcile). One request is enough: the reconcile reuses
      * what the feed sync already pulled.
