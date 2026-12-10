@@ -294,28 +294,6 @@ class EntryQueriesTest {
     }
 
     @Test
-    fun selectUnreadIds() = runBlocking<Unit> {
-        val feed = createFeed()
-        db.feed.insertOrReplace(feed)
-
-        val now = Clock.System.now()
-        val entries = listOf(
-            entry().copy(feedId = feed.id, published = now - 300.seconds, extRead = false, extBookmarked = false),
-            entry().copy(feedId = feed.id, published = now - 100.seconds, extRead = true, extBookmarked = false),
-            entry().copy(feedId = feed.id, published = now - 200.seconds, extRead = false, extBookmarked = true),
-            entry().copy(feedId = feed.id, published = now, extRead = false, extBookmarked = false),
-        )
-        db.entry.insertOrReplace(entries)
-
-        val unreadIds = db.entry.selectUnreadIds()
-
-        assertEquals(
-            listOf(entries[3].id, entries[0].id),
-            unreadIds,
-        )
-    }
-
-    @Test
     fun countByOgImageFetchedAfter() = runBlocking<Unit> {
         val now = Clock.System.now()
         val longAgo = now - 3600.seconds

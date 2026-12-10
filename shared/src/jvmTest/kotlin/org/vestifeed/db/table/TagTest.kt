@@ -100,22 +100,6 @@ class TagTest {
     }
 
     @Test
-    fun tagQueries_selectByMinifluxId() = runBlocking<Unit> {
-        val tag = createTag(name = "Tech", extMinifluxId = 42L)
-        db.tag.insertOrReplace(tag)
-        assertEquals(tag, db.tag.selectByMinifluxId(42L))
-        assertNull(db.tag.selectByMinifluxId(999L))
-    }
-
-    @Test
-    fun tagQueries_selectByName() = runBlocking<Unit> {
-        val tag = createTag(name = "Tech")
-        db.tag.insertOrReplace(tag)
-        assertEquals(tag, db.tag.selectByName("Tech"))
-        assertNull(db.tag.selectByName("Other"))
-    }
-
-    @Test
     fun tagQueries_deleteById() = runBlocking<Unit> {
         val tags = listOf(createTag(id = "t1", name = "a"), createTag(id = "t2", name = "b"))
         db.tag.insertOrReplace(tags)

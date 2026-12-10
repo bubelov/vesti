@@ -120,18 +120,17 @@ class ConfTest {
         assertEquals(conf.lastPruneAt, result.lastPruneAt)
     }
 
+    /**
+     * The table is a singleton: a second insert must replace the first row
+     * rather than append one that `select` could shadow.
+     */
     @Test
     fun confQueries_insert_replacesExisting() = runBlocking<Unit> {
-        val conf1 = createConf(backend = ConfTable.Backend.Embedded)
-        db.conf.insert(conf1)
+        db.conf.insert(createConf(backend = ConfTable.Backend.Embedded))
+        db.conf.insert(createConf(backend = ConfTable.Backend.Miniflux))
 
-        db.conf.delete()
-
-        val conf2 = createConf(backend = ConfTable.Backend.Miniflux)
-        db.conf.insert(conf2)
-
-        val result = db.conf.select()
-        assertEquals(ConfTable.Backend.Miniflux, result.backend)
+        assertEquals(1L, db.readStats().tables.first { it.name == "conf" }.rowCount)
+        assertEquals(ConfTable.Backend.Miniflux, db.conf.select().backend)
     }
 
     @Test

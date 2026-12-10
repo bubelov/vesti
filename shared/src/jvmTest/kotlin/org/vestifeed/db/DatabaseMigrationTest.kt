@@ -908,13 +908,91 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate_v19ToV20_addsThePerFeedIndex() = runBlocking<Unit> {
+        val driver = BundledSQLiteDriver()
+        driver.open(dbFile.absolutePath).use { conn ->
+            conn.execSQL(FeedTable.SCHEMA)
+            conn.execSQL(EntryTable.SCHEMA)
+            conn.execSQL(LinkTable.SCHEMA)
+            conn.execSQL(ConfTable.SCHEMA)
+            // The v19 shape predates the singleton column.
+            conn.execSQL("ALTER TABLE conf DROP COLUMN id;")
+            conn.execSQL(TagTable.SCHEMA)
+            conn.execSQL(FeedTagTable.SCHEMA)
+            conn.execSQL(EntryTable.UNREAD_INDEX)
+            conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
+            conn.execSQL("PRAGMA user_version=19;")
+        }
+
+        val db = Database(driver, dbFile.absolutePath)
+        db.connect()
+
+        assertEquals(1, countIndexes("index_entry_by_feed"))
+        assertEquals(Database.SCHEMA_VERSION, db.readStats().version)
+    }
+
+    /**
+     * `conf` is a singleton in intent, but older builds could append a second
+     * row. The migration keeps the oldest one, adds the column the unique index
+     * needs, and from then on a `select` cannot shadow the live configuration.
+     */
+    @Test
+    fun migrate_v20ToV21_makesConfASingleton() = runBlocking<Unit> {
+        val driver = BundledSQLiteDriver()
+        driver.open(dbFile.absolutePath).use { conn ->
+            conn.execSQL(FeedTable.SCHEMA)
+            conn.execSQL(EntryTable.SCHEMA)
+            conn.execSQL(LinkTable.SCHEMA)
+            conn.execSQL(ConfTable.SCHEMA)
+            conn.execSQL("ALTER TABLE conf DROP COLUMN id;")
+            conn.execSQL(TagTable.SCHEMA)
+            conn.execSQL(FeedTagTable.SCHEMA)
+            conn.execSQL(EntryTable.FEED_INDEX)
+            conn.execSQL(EntryTable.UNREAD_INDEX)
+            conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
+
+            // Two settings rows, the way a buggy insert could have left them.
+            conn.execSQL(
+                """
+                INSERT INTO conf (
+                    backend, show_preview_images, crop_preview_images, sync_on_startup,
+                    sync_in_background, background_sync_interval_millis,
+                    use_built_in_browser, show_preview_text, entry_body_font_size
+                ) VALUES ('embedded', 1, 1, 1, 1, 10800000, 1, 1, 16);
+                """.trimIndent()
+            )
+            conn.execSQL(
+                """
+                INSERT INTO conf (
+                    backend, show_preview_images, crop_preview_images, sync_on_startup,
+                    sync_in_background, background_sync_interval_millis,
+                    use_built_in_browser, show_preview_text, entry_body_font_size
+                ) VALUES ('miniflux', 0, 0, 0, 0, 3600000, 0, 0, 20);
+                """.trimIndent()
+            )
+            conn.execSQL("PRAGMA user_version=20;")
+        }
+
+        val db = Database(driver, dbFile.absolutePath)
+        db.connect()
+
+        assertEquals(1, countIndexes("index_conf_singleton"))
+        assertEquals(1L, db.readStats().tables.first { it.name == "conf" }.rowCount)
+        // The oldest row is the one the reader actually saw; it wins.
+        assertEquals(ConfTable.Backend.Embedded, db.conf.select().backend)
+        assertEquals(Database.SCHEMA_VERSION, db.readStats().version)
+    }
+
+    @Test
     fun freshDatabase_createsTheUnreadIndex() = runBlocking<Unit> {
         val db = Database(BundledSQLiteDriver(), dbFile.absolutePath)
         db.connect()
 
         assertEquals(1, countIndexes("index_entry_unread_by_feed"))
         assertEquals(1, countIndexes("index_entry_unread_list"))
-        assertEquals(19, db.readStats().version)
+        assertEquals(1, countIndexes("index_entry_by_feed"))
+        assertEquals(1, countIndexes("index_conf_singleton"))
+        assertEquals(Database.SCHEMA_VERSION, db.readStats().version)
     }
 
     /**

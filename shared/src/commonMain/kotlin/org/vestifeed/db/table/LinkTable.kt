@@ -387,14 +387,6 @@ class LinkTable(private val conn: SQLiteConnection) {
         }
     }
 
-    suspend fun deleteByEntryId(entryId: String) {
-        conn.prepare("DELETE FROM link WHERE entry_id = ?;")
-            .use { stmt ->
-                stmt.bindText(1, entryId)
-                stmt.step()
-            }
-    }
-
     suspend fun deleteAll() {
         conn.execSQL("DELETE FROM link")
     }
@@ -479,24 +471,6 @@ class LinkTable(private val conn: SQLiteConnection) {
                         )
                     )
                 }
-            }
-        }
-    }
-
-    suspend fun selectByEntryIdAndHref(entryId: String, href: String): Link? {
-        conn.prepare(
-            """
-            SELECT $COLUMNS
-            FROM link
-            WHERE entry_id = ? AND href = ?;
-            """
-        ).use { stmt ->
-            stmt.bindText(1, entryId)
-            stmt.bindText(2, href)
-            return if (stmt.step()) {
-                stmt.toLink()
-            } else {
-                null
             }
         }
     }

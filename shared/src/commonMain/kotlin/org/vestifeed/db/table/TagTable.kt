@@ -106,46 +106,6 @@ class TagTable(private val conn: SQLiteConnection) {
         }
     }
 
-    suspend fun selectByMinifluxId(minifluxId: Long): Tag? {
-        conn.prepare(
-            """
-            SELECT id, name, ext_source, ext_miniflux_id
-            FROM tag
-            WHERE ext_miniflux_id = ?;
-            """
-        ).use { stmt ->
-            stmt.bindLong(1, minifluxId)
-            return if (stmt.step()) {
-                Tag(
-                    id = stmt.getText(0),
-                    name = stmt.getText(1),
-                    extSource = sourceFromString(stmt.getText(2)),
-                    extMinifluxId = if (stmt.isNull(3)) null else stmt.getLong(3),
-                )
-            } else null
-        }
-    }
-
-    suspend fun selectByName(name: String): Tag? {
-        conn.prepare(
-            """
-            SELECT id, name, ext_source, ext_miniflux_id
-            FROM tag
-            WHERE name = ?;
-            """
-        ).use { stmt ->
-            stmt.bindText(1, name)
-            return if (stmt.step()) {
-                Tag(
-                    id = stmt.getText(0),
-                    name = stmt.getText(1),
-                    extSource = sourceFromString(stmt.getText(2)),
-                    extMinifluxId = if (stmt.isNull(3)) null else stmt.getLong(3),
-                )
-            } else null
-        }
-    }
-
     suspend fun deleteById(id: String) {
         conn.prepare(
             """

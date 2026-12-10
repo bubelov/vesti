@@ -19,6 +19,13 @@ class Database(driver: SQLiteDriver, val path: String) {
 
     companion object {
         const val NAME = "vesti.db"
+
+        /**
+         * The schema version this build creates and migrates to. A database
+         * above it was written by a newer build, and opening it would let this
+         * one run statements against a schema it does not know.
+         */
+        const val SCHEMA_VERSION = 21
     }
 
     private val driver = driver
@@ -28,18 +35,29 @@ class Database(driver: SQLiteDriver, val path: String) {
     private val conn: SQLiteConnection
         get() = connection ?: error("Database.connect() has not been called")
 
-    lateinit var feed: FeedTable
-        private set
-    lateinit var entry: EntryTable
-        private set
-    lateinit var conf: ConfTable
-        private set
-    lateinit var link: LinkTable
-        private set
-    lateinit var tag: TagTable
-        private set
-    lateinit var feedTag: FeedTagTable
-        private set
+    private var feedTable: FeedTable? = null
+    val feed: FeedTable
+        get() = feedTable ?: error("Database.connect() has not been called")
+
+    private var entryTable: EntryTable? = null
+    val entry: EntryTable
+        get() = entryTable ?: error("Database.connect() has not been called")
+
+    private var confTable: ConfTable? = null
+    val conf: ConfTable
+        get() = confTable ?: error("Database.connect() has not been called")
+
+    private var linkTable: LinkTable? = null
+    val link: LinkTable
+        get() = linkTable ?: error("Database.connect() has not been called")
+
+    private var tagTable: TagTable? = null
+    val tag: TagTable
+        get() = tagTable ?: error("Database.connect() has not been called")
+
+    private var feedTagTable: FeedTagTable? = null
+    val feedTag: FeedTagTable
+        get() = feedTagTable ?: error("Database.connect() has not been called")
 
     /** Serializes opening the connection so two concurrent callers cannot race. */
     private val connectMutex = Mutex()
@@ -80,12 +98,12 @@ class Database(driver: SQLiteDriver, val path: String) {
                 throw t
             }
 
-            feed = FeedTable(conn)
-            entry = EntryTable(conn)
-            conf = ConfTable(conn)
-            link = LinkTable(conn)
-            tag = TagTable(conn)
-            feedTag = FeedTagTable(conn)
+            feedTable = FeedTable(conn)
+            entryTable = EntryTable(conn)
+            confTable = ConfTable(conn)
+            linkTable = LinkTable(conn)
+            tagTable = TagTable(conn)
+            feedTagTable = FeedTagTable(conn)
             // Published last: no caller may observe a non-null connection
             // before the table fields are ready. Every caller goes through the
             // mutex, whose release/acquire publishes them safely; a lock-free
@@ -111,6 +129,14 @@ class Database(driver: SQLiteDriver, val path: String) {
             if (stmt.step()) stmt.getInt(0) else 0
         }
 
+        // A newer build may have migrated this database to a schema this one
+        // does not know. Refusing is safer than running statements against it;
+        // the error is what tells the user to update instead of downgrade.
+        check(version <= SCHEMA_VERSION) {
+            "The database uses schema version $version, newer than this build's " +
+                "$SCHEMA_VERSION. Install a newer Vesti to open it."
+        }
+
         if (version == 0) {
             conn.execSQL(FeedTable.SCHEMA)
             conn.execSQL(EntryTable.SCHEMA)
@@ -118,12 +144,14 @@ class Database(driver: SQLiteDriver, val path: String) {
             conn.execSQL(ConfTable.SCHEMA)
             conn.execSQL(TagTable.SCHEMA)
             conn.execSQL(FeedTagTable.SCHEMA)
+            conn.execSQL(EntryTable.FEED_INDEX)
             conn.execSQL(EntryTable.UNREAD_INDEX)
             conn.execSQL(EntryTable.UNREAD_LIST_INDEX)
+            conn.execSQL(ConfTable.SINGLETON_INDEX)
             // A fresh database is created with the current schema, so it starts
             // at the latest version rather than walking the migration chain.
-            conn.execSQL("PRAGMA user_version=19;")
-            version = 19
+            conn.execSQL("PRAGMA user_version=$SCHEMA_VERSION;")
+            version = SCHEMA_VERSION
         }
 
         if (version == 1) {
@@ -273,7 +301,44 @@ class Database(driver: SQLiteDriver, val path: String) {
             conn.execSQL("PRAGMA user_version=19;")
             version = 19
         }
+
+        if (version == 19) {
+            // Every per-feed query (the feed screen, the embedded-sync identity
+            // map, feed deletion) filters on `feed_id`, which no index led with;
+            // each one scanned the whole entry table.
+            conn.execSQL(EntryTable.FEED_INDEX)
+            conn.execSQL("PRAGMA user_version=20;")
+            version = 20
+        }
+
+        if (version == 20) {
+            // `conf` is a singleton, but nothing in the schema said so: a caller
+            // that inserted without deleting first appended a second row, and
+            // `select` then read whichever one came first. Collapse any extras
+            // (the oldest wins, matching what readers saw) before adding the
+            // column the unique index needs.
+            conn.execSQL("DELETE FROM conf WHERE rowid NOT IN (SELECT MIN(rowid) FROM conf);")
+            if (!confHasSingletonColumn(conn)) {
+                conn.execSQL("ALTER TABLE conf ADD COLUMN id INTEGER NOT NULL DEFAULT 1;")
+            }
+            conn.execSQL(ConfTable.SINGLETON_INDEX)
+            conn.execSQL("PRAGMA user_version=21;")
+            version = 21
+        }
     }
+
+    /**
+     * Whether `conf` already carries the singleton `id` column.
+     *
+     * The v20→v21 step is the only one whose input shape varies: databases
+     * migrated from v19 do not have the column, while test fixtures built from
+     * the current [ConfTable.SCHEMA] do, and `ALTER TABLE ... ADD COLUMN` fails
+     * on a duplicate.
+     */
+    private suspend fun confHasSingletonColumn(conn: SQLiteConnection): Boolean =
+        conn.prepare("SELECT COUNT(*) FROM pragma_table_info('conf') WHERE name = 'id';").use { stmt ->
+            stmt.step() && stmt.getInt(0) > 0
+        }
 
     /**
      * Moves every non-numeric (embedded) feed that has a distinct, valid self
@@ -352,9 +417,25 @@ class Database(driver: SQLiteDriver, val path: String) {
         withTransaction(conn, block)
     }
 
-    /** Closes the underlying connection. */
+    /**
+     * Closes the underlying connection and forgets the tables, so a later
+     * [connect] opens a fresh handle. Calling it twice is a no-op.
+     */
     fun close() {
-        connection?.close()
+        val open = connection ?: return
+        // The fields are cleared before the handle is closed: a caller that
+        // races with this one gets "connect() has not been called" instead of
+        // touching a connection that is being torn down. Statements already
+        // prepared are drained by the connection's own lock, which close()
+        // takes last.
+        connection = null
+        feedTable = null
+        entryTable = null
+        confTable = null
+        linkTable = null
+        tagTable = null
+        feedTagTable = null
+        open.close()
     }
 
     /**

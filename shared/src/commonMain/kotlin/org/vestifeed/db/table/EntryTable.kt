@@ -53,15 +53,31 @@ class EntryTable(private val conn: SQLiteConnection) {
         """
 
         /**
+         * Index for the per-feed queries: the feed screen's two lists, the
+         * embedded-sync article-URL map, and the delete path all filter on
+         * `feed_id`, and the lists sort by `published`. Without it SQLite scans
+         * every entry row and sorts the matches in a temporary B-tree; with it
+         * the rows arrive in publish order for one feed.
+         */
+        const val FEED_INDEX = """
+            CREATE INDEX index_entry_by_feed ON entry(feed_id, published);
+        """
+
+        /**
          * Index for the two entry lists, which sort every row they filter:
          *
          *   WHERE ext_bookmarked = 0 AND ext_read = 0 ORDER BY published DESC
          *   WHERE ext_bookmarked = 1                  ORDER BY published DESC
          *
          * Both flags are equality predicates and `published` is the sort key, so
-         * the index serves the rows already in order - no temporary B-tree, and
-         * no scanning of the table for the ordering. `ext_bookmarked` leads
-         * because the Saved list constrains only that one.
+         * the unread query reads the index in order and needs no temporary
+         * B-tree. `ext_bookmarked` leads because the Saved list constrains only
+         * that column.
+         *
+         * The Saved query still sorts: with only `ext_bookmarked` constrained,
+         * `ext_read` splits the index into two ordered runs, so SQLite builds a
+         * temporary B-tree. A second index on `(ext_bookmarked, published)` would
+         * remove it, at the cost of another index to maintain on every sync.
          *
          * Instants are stored as ISO-8601 UTC text, so their lexicographic
          * order is their chronological order.
@@ -205,33 +221,6 @@ class EntryTable(private val conn: SQLiteConnection) {
                 stmt.step()
                 stmt.reset()
             }
-        }
-    }
-
-    data class ShortEntry(
-        val published: Instant,
-        val title: String,
-    )
-
-    suspend fun selectAllPublishedAndTitle(): List<ShortEntry> {
-        conn.prepare(
-            """
-            SELECT published, title 
-            FROM entry 
-            ORDER BY published DESC;
-            """
-        ).use { stmt ->
-            return buildList {
-                while (stmt.step()) {
-                    add(
-                        ShortEntry(
-                            published = stmt.getText(0).toInstant(),
-                            title = stmt.getText(1),
-                        )
-                    )
-                }
-            }
-
         }
     }
 
@@ -422,23 +411,6 @@ class EntryTable(private val conn: SQLiteConnection) {
         }
     }
 
-    suspend fun selectUnreadIds(): List<String> {
-        conn.prepare(
-            """
-            SELECT id
-            FROM entry
-            WHERE ext_read = 0 AND ext_bookmarked = 0
-            ORDER BY published DESC;
-            """
-        ).use { stmt ->
-            return buildList {
-                while (stmt.step()) {
-                    add(stmt.getText(0))
-                }
-            }
-        }
-    }
-
     suspend fun selectBookmarked(): List<EntriesAdapterRow> {
         conn.prepare(
             """
@@ -475,20 +447,6 @@ class EntryTable(private val conn: SQLiteConnection) {
         }
     }
 
-    suspend fun selectMaxId(): String? {
-        conn.prepare("SELECT MAX(CAST(id AS INTEGER)) FROM entry;").use { stmt ->
-            stmt.step()
-            return stmt.getTextOrNull(0)
-        }
-    }
-
-    suspend fun selectMaxUpdated(): String? {
-        conn.prepare("SELECT MAX(updated) FROM entry;").use { stmt ->
-            stmt.step()
-            return stmt.getTextOrNull(0)
-        }
-    }
-
     suspend fun updateReadAndReadSynced(id: String, extRead: Boolean, extReadSynced: Boolean) {
         conn.prepare("UPDATE entry SET ext_read = ?, ext_read_synced = ? WHERE id = ?;")
             .use { stmt ->
@@ -497,22 +455,6 @@ class EntryTable(private val conn: SQLiteConnection) {
                 stmt.bindText(3, id)
                 stmt.step()
             }
-    }
-
-    /**
-     * Bulk-mark every unread, non-bookmarked entry as read and clear the
-     * `ext_read_synced` flag so the next sync pushes the change to the
-     * server. The predicate mirrors `selectUnread` so the rows that
-     * disappear from the unread list are exactly the ones mutated here.
-     *
-     * Uses a single parameter-free statement so SQLite can plan the update
-     * without per-row binding.
-     */
-    suspend fun markAllUnreadAsRead() {
-        conn.execSQL(
-            "UPDATE entry SET ext_read = 1, ext_read_synced = 0 " +
-                "WHERE ext_read = 0 AND ext_bookmarked = 0"
-        )
     }
 
     suspend fun updateBookmarkedAndBookmarkedSynced(

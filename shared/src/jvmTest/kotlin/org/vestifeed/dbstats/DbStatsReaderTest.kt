@@ -25,7 +25,7 @@ class DbStatsReaderTest {
     fun read_returnsTheSchemaVersionAndEveryUserTable() = runBlocking<Unit> {
         val stats = db.readStats()
 
-        assertEquals(19, stats.version)
+        assertEquals(Database.SCHEMA_VERSION, stats.version)
         assertEquals(
             listOf("conf", "entry", "feed", "feed_tag", "link", "tag"),
             stats.tables.map { it.name },

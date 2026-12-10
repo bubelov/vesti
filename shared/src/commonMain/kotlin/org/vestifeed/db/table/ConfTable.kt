@@ -32,8 +32,21 @@ class ConfTable(private val conn: SQLiteConnection) {
                 language TEXT,
                 last_sync_at TEXT,
                 last_prune_at TEXT,
-                deepseek_api_key TEXT
+                deepseek_api_key TEXT,
+                id INTEGER NOT NULL DEFAULT 1
             ) STRICT;
+        """
+
+        /**
+         * Makes the table a true singleton. Every insert leaves `id` at its
+         * default of 1, so [insert]'s `INSERT OR REPLACE` now replaces the one
+         * configuration row instead of appending a second one that `select`
+         * could shadow. A unique index rather than a primary key because the
+         * column is added to existing databases with `ALTER TABLE`, which
+         * cannot add a primary key.
+         */
+        const val SINGLETON_INDEX = """
+            CREATE UNIQUE INDEX index_conf_singleton ON conf(id);
         """
 
         fun defaultConf(): Conf = Conf(
