@@ -50,7 +50,7 @@ def is_public_ip(text: str) -> bool:
 def is_public_host(host: str) -> bool:
     try:
         infos = socket.getaddrinfo(host, None)
-    except socket.gaierror:
+    except (socket.gaierror, OSError, UnicodeError):
         return False
     if not infos:
         return False

@@ -13,6 +13,8 @@ fun feed(bytes: ByteArray, mediaType: String): FeedResult {
         || normalizedType.startsWith("application/x-rss+xml")
         || normalizedType.startsWith("application/atom+xml")
         || normalizedType.startsWith("application/x-atom+xml")
+        || normalizedType.startsWith("application/rdf+xml")
+        || normalizedType.startsWith("application/x-rdf+xml")
         || normalizedType.startsWith("application/xml")
         || normalizedType.startsWith("text/xml")
         // Some servers (notably Google Sites / Blogger) label Atom/RSS feeds as

@@ -56,6 +56,16 @@ fun parseCuratedCatalog(json: String): CuratedCatalog =
 /** The bare host of [url] for display, e.g. `example.com`. */
 fun feedHost(url: String): String {
     val withoutScheme = url.substringAfter("://", url)
-    val host = withoutScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+    val authority = withoutScheme
+        .substringBefore('/')
+        .substringBefore('?')
+        .substringBefore('#')
+    val hostPort = authority.substringAfterLast('@')
+    val host = if (hostPort.startsWith("[")) {
+        val close = hostPort.indexOf(']')
+        if (close > 0) hostPort.substring(1, close) else hostPort
+    } else {
+        hostPort.substringBefore(':')
+    }
     return host.removePrefix("www.")
 }

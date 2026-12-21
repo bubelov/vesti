@@ -92,8 +92,8 @@ internal class LockingSQLiteConnection(
         lock.lock()
         try {
             if (transactionDepth > 0) {
-                transactionDepth++
                 delegate.execSQL("SAVEPOINT vesti_nested;")
+                transactionDepth++
                 try {
                     val result = block()
                     delegate.execSQL("RELEASE vesti_nested;")

@@ -443,6 +443,7 @@ class LinkTable(private val conn: SQLiteConnection) {
             SELECT EXISTS(
                 SELECT 1 FROM link l
                 JOIN entry e ON e.id = l.entry_id
+                JOIN feed f ON f.id = e.feed_id
                 WHERE l.rel = 'Enclosure' AND l.type LIKE 'audio%'
             );
             """

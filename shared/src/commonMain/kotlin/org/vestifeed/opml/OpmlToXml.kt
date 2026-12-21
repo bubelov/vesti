@@ -52,6 +52,9 @@ private fun escapeAttribute(value: String): String = buildString {
             '>' -> append("&gt;")
             '"' -> append("&quot;")
             '\'' -> append("&apos;")
+            '\n' -> append("&#10;")
+            '\r' -> append("&#13;")
+            '\t' -> append("&#9;")
             else -> append(character)
         }
     }

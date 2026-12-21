@@ -14,6 +14,10 @@ private fun Document.toOpml(): OpmlDocument {
     val opmlElement = children().firstOrNull()
         ?: throw Exception("OPML document is empty")
 
+    if (!opmlElement.tagName().equals("opml", ignoreCase = true)) {
+        throw Exception("Document is not an OPML document")
+    }
+
     if (!opmlElement.hasAttr("version")) {
         throw Exception("OPML version is missing")
     }
@@ -50,8 +54,15 @@ private fun Element.toOutline(): OpmlOutline {
         outlines = children().map { it.toOutline() },
         xmlUrl = attr("xmlUrl"),
         htmlUrl = attr("htmlUrl"),
-        extOpenEntriesInBrowser = attr("news:openEntriesInBrowser").toBoolean(),
-        extShowPreviewImages = when (attr("news:showPreviewImages")) {
+        extOpenEntriesInBrowser = when (attr("news:openEntriesInBrowser").trim().lowercase()) {
+            "true" -> true
+            "false" -> false
+            "null" -> null
+            // Older OPML files omitted the attribute; its historical default
+            // is "open in the app", i.e. false.
+            else -> false
+        },
+        extShowPreviewImages = when (attr("news:showPreviewImages").trim().lowercase()) {
             "true" -> true
             "false" -> false
             else -> null

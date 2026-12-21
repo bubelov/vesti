@@ -93,6 +93,7 @@ import org.vestifeed.ui.resources.server_url_hint
 import org.vestifeed.ui.resources.show_password
 import org.vestifeed.ui.resources.sign_in
 import org.vestifeed.ui.resources.signing_in
+import org.vestifeed.util.withHttpsScheme
 
 /** The width the sign-in form is capped at on every screen. */
 private val FormMaxWidth = 420.dp
@@ -318,7 +319,7 @@ private fun AuthForm(
                 scope.launch {
                     try {
                         if (miniflux) {
-                            val url = form.url.trim().trimEnd('/')
+                            val url = form.url.trim().trimEnd('/').withHttpsScheme()
                             val token = form.token
                             // Validate with the entered values before writing them
                             // to conf. Persisting first would make a rejected

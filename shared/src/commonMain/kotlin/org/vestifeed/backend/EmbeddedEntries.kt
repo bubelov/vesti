@@ -63,9 +63,10 @@ internal fun ParsedFeed.toFeed(feedUrl: Url): Pair<FeedTable.Feed, List<LinkTabl
             // we fetched so the feed still has an identity and something to
             // sync against, instead of throwing on add.
             val documentSelf = links
-                .firstOrNull { it.rel == AtomLinkRel.Self }
-                ?.href
-                ?.takeIf { it.isNotBlank() && it.toUrlOrNull() != null }
+                .asSequence()
+                .filter { it.rel == AtomLinkRel.Self }
+                .map { it.href }
+                .firstOrNull { it.isNotBlank() && it.toUrlOrNull() != null }
 
             val feedId = documentSelf ?: feedUrl.toString()
             val parsedLinks = links.map { it.toLink(feedId = feedId, entryId = null) }

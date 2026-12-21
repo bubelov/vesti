@@ -136,7 +136,7 @@ fun EntryScreen(state: AppState, entryId: String) {
 
     // Clear the find state when switching entries or closing the bar.
     LaunchedEffect(entryId, state.entrySearchVisible) {
-        if (!state.entrySearchVisible) searchQuery = ""
+        searchQuery = ""
         currentMatch = 0
     }
 

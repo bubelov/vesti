@@ -145,7 +145,16 @@ private fun inlineHtml(text: String): String {
         links += "<a href=\"$href\">${inlineFormatting(match.groupValues[1])}</a>"
         token
     }
+    // Bare URLs can carry underscores or asterisks too, so keep them out of
+    // the emphasis regexes just like link targets.
+    val urls = mutableListOf<String>()
+    html = BARE_URL.replace(html) { match ->
+        val token = placeholder("url", urls.size)
+        urls += match.value
+        token
+    }
     html = inlineFormatting(html)
+    html = restorePlaceholders(html, "url", urls)
     html = restorePlaceholders(html, "link", links)
     return restorePlaceholders(html, "code", codeSpans)
 }
@@ -161,6 +170,7 @@ private fun inlineFormatting(html: String): String {
     out = STRONG.replace(out) { it.groupValues[1] }
     out = STRONG_UNDERSCORE.replace(out) { it.groupValues[1] }
     out = EMPHASIS.replace(out) { it.groupValues[1] }
+    out = EMPHASIS_UNDERSCORE.replace(out) { it.groupValues[1] }
     out = STRIKE.replace(out) { it.groupValues[1] }
     return restorePlaceholders(out, "code", codeSpans)
 }
@@ -218,10 +228,14 @@ private val INLINE_IMAGE = Regex("""!\[[^\]]*\]\(\s*[^)\s]+[^)]*\)""")
 
 private val INLINE_CODE = Regex("""`([^`]+)`""")
 
+private val BARE_URL = Regex("""https?://[^\s<>"']+""")
+
 private val STRONG = Regex("""\*\*([^*]+)\*\*""")
 
 private val STRONG_UNDERSCORE = Regex("""__([^_]+)__""")
 
 private val EMPHASIS = Regex("""\*([^*]+)\*""")
+
+private val EMPHASIS_UNDERSCORE = Regex("""(?<![A-Za-z0-9])_([^_]+)_(?![A-Za-z0-9])""")
 
 private val STRIKE = Regex("""~~([^~]+)~~""")

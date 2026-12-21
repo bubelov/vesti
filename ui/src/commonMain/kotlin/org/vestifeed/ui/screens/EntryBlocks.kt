@@ -61,10 +61,17 @@ internal data class LinkSpan(val start: Int, val end: Int, val url: String)
 internal fun parseEntryBlocks(html: String, baseUrl: String? = null): List<EntryBlock> {
     if (html.isBlank()) return emptyList()
 
+    // Scripts, styles and comments are not prose and must not contribute
+    // headings, images or anchors even when their bodies contain markup.
+    val prose = html
+        .replace(SCRIPT_OR_STYLE_BLOCK, " ")
+        .replace(HTML_COMMENT, " ")
+    if (prose.isBlank()) return emptyList()
+
     val blocks = mutableListOf<EntryBlock>()
     var cursor = 0
-    for (figure in FIGURE.findAll(html)) {
-        addTextBlocks(html.substring(cursor, figure.range.first), baseUrl, blocks)
+    for (figure in FIGURE.findAll(prose)) {
+        addTextBlocks(prose.substring(cursor, figure.range.first), baseUrl, blocks)
 
         val inner = figure.groupValues[1]
         val src = imageSrc(inner, baseUrl)
@@ -73,11 +80,17 @@ internal fun parseEntryBlocks(html: String, baseUrl: String? = null): List<Entry
             ?.get(1)
             ?.let { stripHtml(it) }
             ?.takeIf { it.isNotBlank() }
-        if (src != null) blocks += EntryBlock.Image(src, caption)
+        if (src != null) {
+            blocks += EntryBlock.Image(src, caption)
+        } else {
+            // A figure with no usable picture is still prose (e.g. only a
+            // caption); dropping it would lose text.
+            addTextBlocks(inner, baseUrl, blocks)
+        }
 
         cursor = figure.range.last + 1
     }
-    addTextBlocks(html.substring(cursor), baseUrl, blocks)
+    addTextBlocks(prose.substring(cursor), baseUrl, blocks)
     return blocks
 }
 
@@ -215,7 +228,7 @@ private val ANCHOR = Regex(
 
 /** The `href` of an anchor's attributes. */
 private val HREF = Regex(
-    """\bhref\s*=\s*["']([^"']*)["']""",
+    """(?:^|\s)href\s*=\s*["']([^"']*)["']""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -228,3 +241,12 @@ private val FIGCAPTION = Regex(
     "<figcaption\\b[^>]*>(.*?)</figcaption>",
     setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
 )
+
+/** A `<script>` or `<style>` block, including its non-prose body. */
+private val SCRIPT_OR_STYLE_BLOCK = Regex(
+    "<(script|style)\\b[^>]*>.*?</\\1\\s*>",
+    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+)
+
+/** An HTML comment. */
+private val HTML_COMMENT = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)

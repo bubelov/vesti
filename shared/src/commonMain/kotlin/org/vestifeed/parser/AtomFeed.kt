@@ -307,31 +307,28 @@ private fun Element.authorName(): String =
     childElements("name").firstOrNull()?.text().orEmpty()
 
 private fun Element.toAtomLink(): Result<AtomLink> {
-    val rel = when (attr("rel")) {
+    val rawRel = attr("rel").trim()
+    val rel = when (rawRel.lowercase()) {
         "" -> AtomLinkRel.Alternate
         "alternate" -> AtomLinkRel.Alternate
         "enclosure" -> AtomLinkRel.Enclosure
         "related" -> AtomLinkRel.Related
         "self" -> AtomLinkRel.Self
         "via" -> AtomLinkRel.Via
-        else -> AtomLinkRel.Custom(attr("rel"))
+        else -> AtomLinkRel.Custom(rawRel)
     }
 
     val lengthAttrName = "length"
 
-    val length = if (attr(lengthAttrName).toLongOrNull() != null) {
-        attr(lengthAttrName).toLong()
-    } else {
-        null
-    }
+    val length = attr(lengthAttrName).trim().toLongOrNull()
 
     return Result.success(
         AtomLink(
-            href = attr("href"),
+            href = attr("href").trim(),
             rel = rel,
-            type = attr("type"),
-            hreflang = attr("hreflang"),
-            title = attr("title"),
+            type = attr("type").trim(),
+            hreflang = attr("hreflang").trim(),
+            title = attr("title").trim(),
             length = length,
         )
     )

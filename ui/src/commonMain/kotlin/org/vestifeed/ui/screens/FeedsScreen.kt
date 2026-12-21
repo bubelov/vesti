@@ -56,6 +56,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.vestifeed.backend.backend
+import org.vestifeed.db.table.ConfTable
 import org.vestifeed.db.table.FeedTable
 import org.vestifeed.feedsettings.withOpmlOverrides
 import org.vestifeed.opml.OpmlDocument
@@ -91,10 +92,10 @@ import org.vestifeed.ui.resources.no_unread_entries
 import org.vestifeed.ui.resources.opml_xml
 import org.vestifeed.util.toUrl
 import org.vestifeed.util.withHttpsScheme
+import org.vestifeed.sync.SyncReason
 import org.vestifeed.ui.resources.remove_feed
 import org.vestifeed.ui.resources.removed_feed
 import org.vestifeed.ui.resources.unread_entry_count
-import org.vestifeed.util.toUrl
 
 /** The reading width of the screen's content, centered on wide (desktop) windows. */
 private val ContentWidth = 720.dp
@@ -176,6 +177,8 @@ fun FeedsScreen(state: AppState) {
                 message = getString(Res.string.removed_feed, title)
                 messageIsError = false
                 refreshKey++
+            } catch (c: CancellationException) {
+                throw c
             } catch (t: Throwable) {
                 message = t.message ?: t.toString()
                 messageIsError = true
@@ -204,6 +207,16 @@ fun FeedsScreen(state: AppState) {
                         state.withDb {
                             state.db.transaction {
                                 state.db.feed.insertOrReplace(feed)
+                                val cachedLinks = state.db.link.selectByFeedId(feed.id)
+                                cachedLinks
+                                    .filter { cached ->
+                                        result.feedLinks.none { fresh ->
+                                            cached.href == fresh.href && cached.rel == fresh.rel
+                                        }
+                                    }
+                                    .forEach { link ->
+                                        link.id?.let { state.db.link.deleteById(it) }
+                                    }
                                 state.db.link.insertForFeed(feed.id, result.feedLinks)
                                 val localStates = state.db.entry.selectLocalStatesByFeedId(feed.id)
                                 val entries = result.entries.map { (entry, _) ->
@@ -236,10 +249,15 @@ fun FeedsScreen(state: AppState) {
                 state.refreshUnreadCount()
                 state.refreshBookmarkedCount()
                 state.refreshHasPodcasts()
+                if (count > 0 && state.conf.backend == ConfTable.Backend.Miniflux) {
+                    state.sync.runInBackground(SyncReason.Background)
+                }
                 message = getString(Res.string.imported_feeds_count, count)
                 messageIsError = false
                 refreshKey++
                 state.opmlImportDialogVisible = false
+            } catch (c: CancellationException) {
+                throw c
             } catch (t: Throwable) {
                 opmlError = t.message ?: t.toString()
             } finally {

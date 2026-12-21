@@ -37,10 +37,12 @@ open class Embedded(
         val contentType = response.contentType()?.toString() ?: ""
 
         if (contentType.lowercase().startsWith("text/html")) {
-            val html = runCatching {
+            val html = try {
                 Ksoup.parse(response.bodyAsText())
-            }.getOrElse {
-                throw Exception("Failed to read response", it)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                throw Exception("Failed to read response", t)
             }
 
             val feedElements = buildList {
@@ -57,10 +59,12 @@ open class Embedded(
             } ?: throw Exception("Invalid feed link in HTML page (url = $url)")
             return addFeed(feedUrl, categoryId)
         } else {
-            val result = runCatching {
+            val result = try {
                 feed(response.readRawBytes(), contentType)
-            }.getOrElse {
-                throw Exception("Failed to read response", it)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                throw Exception("Failed to read response", t)
             }
 
             return when (result) {
@@ -142,6 +146,9 @@ open class Embedded(
                 }
             }
         }
+        // State is local in Embedded mode, so any pending flags left by entry
+        // actions are already satisfied and must not linger forever.
+        pushPendingChanges()
     }
 
     /**

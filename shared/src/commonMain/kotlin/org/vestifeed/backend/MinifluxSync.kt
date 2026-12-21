@@ -139,18 +139,26 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
 
         val allTags = db.tag.selectAll()
         val byMinifluxId = allTags
-            .filter { it.extSource == TagTable.Source.Miniflux }
-            .associateBy { it.extMinifluxId }
-        val freshFeedIds = freshFeeds.map { it.id.toString() }
+            .filter { it.extSource == TagTable.Source.Miniflux && it.extMinifluxId != null }
+            .associateBy { it.extMinifluxId!! }
+        val minifluxTagIds = byMinifluxId.values.mapTo(HashSet()) { it.id }
 
         db.transaction {
-            for (feedId in freshFeedIds) {
-                db.feedTag.deleteByFeedId(feedId)
-            }
             for (fresh in freshFeeds) {
-                val categoryId = fresh.categoryId ?: continue
-                val tag = byMinifluxId[categoryId] ?: continue
-                db.feedTag.insert(feedId = fresh.id.toString(), tagId = tag.id)
+                val feedId = fresh.id.toString()
+                val desiredTagId = fresh.categoryId?.let { byMinifluxId[it]?.id }
+                // Only the feed's Miniflux category mirror is reconciled here.
+                // Associations with locally-created tags must survive a sync:
+                // the server has no concept of them and never sends them back.
+                val current = db.feedTag.selectTagIdsByFeedId(feedId)
+                for (tagId in current) {
+                    if (tagId in minifluxTagIds && tagId != desiredTagId) {
+                        db.feedTag.delete(feedId, tagId)
+                    }
+                }
+                if (desiredTagId != null) {
+                    db.feedTag.insert(feedId, desiredTagId)
+                }
             }
         }
     }

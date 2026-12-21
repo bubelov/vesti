@@ -116,8 +116,8 @@ internal fun SearchOverlay(
                     rows = emptyList()
                     loading = false
                 } else {
-                    delay(SearchDebounceMillis)
                     loading = true
+                    delay(SearchDebounceMillis)
                     rows = state.withDb {
                         state.db.entry.selectByQuery(trimmed).map { it.toRow(state.conf) }
                     }

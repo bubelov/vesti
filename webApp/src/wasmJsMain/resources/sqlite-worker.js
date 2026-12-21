@@ -32,9 +32,18 @@ let nextStatementId = 0;
 function openRequest(id, requestData) {
     try {
         const newDatabaseId = nextDatabaseId++;
-        const newDatabase = sqlite3.oo1.OpfsDb
-            ? new sqlite3.oo1.OpfsDb(requestData.fileName)
-            : new sqlite3.oo1.DB(':memory:', 'ct');
+        let newDatabase = null;
+        if (sqlite3.oo1.OpfsDb) {
+            try {
+                newDatabase = new sqlite3.oo1.OpfsDb(requestData.fileName);
+            } catch (_) {
+                // OPFS is unavailable (for example, without cross-origin
+                // isolation); fall back to memory so the app still runs.
+            }
+        }
+        if (!newDatabase) {
+            newDatabase = new sqlite3.oo1.DB(':memory:', 'ct');
+        }
         databases.set(newDatabaseId, newDatabase);
         postMessage({'id': id, data: {'databaseId': newDatabaseId}});
     } catch (error) {
@@ -115,6 +124,7 @@ function closeRequest(id, requestData) {
             statements.delete(requestData.statementId);
         } catch (error) {
             postMessage({'id': id, error: error.message});
+            return;
         }
     }
 
@@ -129,6 +139,7 @@ function closeRequest(id, requestData) {
             databases.delete(requestData.databaseId);
         } catch (error) {
             postMessage({'id': id, error: error.message});
+            return;
         }
     }
 }
@@ -152,7 +163,7 @@ function handleMessage(e) {
         return;
     }
     const command = requestMsg.data.cmd;
-    const requestHandler = commandMap[command];
+    const requestHandler = Object.hasOwn(commandMap, command) ? commandMap[command] : null;
     if (requestHandler) {
         requestHandler(requestMsg.id, requestMsg.data);
     } else {

@@ -23,8 +23,8 @@ private val transactionDepths = mutableMapOf<SQLiteConnection, Int>()
 internal actual suspend fun <T> withTransaction(conn: SQLiteConnection, block: suspend () -> T): T {
     val depth = transactionDepths[conn] ?: 0
     if (depth > 0) {
-        transactionDepths[conn] = depth + 1
         conn.execSQL("SAVEPOINT vesti_nested;")
+        transactionDepths[conn] = depth + 1
         try {
             val result = block()
             conn.execSQL("RELEASE vesti_nested;")

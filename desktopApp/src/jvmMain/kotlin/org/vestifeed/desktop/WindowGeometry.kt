@@ -29,8 +29,9 @@ internal data class WindowGeometry(
      * truncated one that would read as "no saved state".
      */
     fun save(file: File) {
-        file.parentFile?.mkdirs()
-        val temp = File.createTempFile("window", ".properties.tmp", file.parentFile)
+        val targetFile = file.absoluteFile
+        targetFile.parentFile?.mkdirs()
+        val temp = File.createTempFile("window", ".properties.tmp", targetFile.parentFile)
         try {
             temp.outputStream().use { out ->
                 Properties()
@@ -44,12 +45,12 @@ internal data class WindowGeometry(
             try {
                 Files.move(
                     temp.toPath(),
-                    file.toPath(),
+                    targetFile.toPath(),
                     StandardCopyOption.ATOMIC_MOVE,
                     StandardCopyOption.REPLACE_EXISTING,
                 )
             } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                Files.move(temp.toPath(), targetFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
         } finally {
             temp.delete()

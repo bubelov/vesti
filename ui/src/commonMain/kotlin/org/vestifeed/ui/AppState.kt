@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
@@ -340,9 +341,16 @@ class AppState(
      */
     fun toggleEntryBookmark(entryId: String) {
         scope.launch {
-            val entry = withDb { db.entry.selectById(entryId) } ?: return@launch
-            val next = !entry.extBookmarked
-            withDb { db.entry.updateBookmarkedAndBookmarkedSynced(entryId, next, false) }
+            val next = withDb {
+                var result: Boolean? = null
+                db.transaction {
+                    val entry = db.entry.selectById(entryId) ?: return@transaction
+                    val value = !entry.extBookmarked
+                    db.entry.updateBookmarkedAndBookmarkedSynced(entryId, value, false)
+                    result = value
+                }
+                result
+            } ?: return@launch
             entryBookmarked = next
             refreshUnreadCount()
             refreshBookmarkedCount()
@@ -358,10 +366,12 @@ class AppState(
         val href = entryHref ?: return
         platform.openUrl(href, conf.useBuiltInBrowser)
         scope.launch {
-            withDb { db.entry.updateReadAndReadSynced(entryId, true, false) }
-            entryRead = true
-            refreshUnreadCount()
-            sync.pushInBackground()
+            if (!entryRead) {
+                withDb { db.entry.updateReadAndReadSynced(entryId, true, false) }
+                entryRead = true
+                refreshUnreadCount()
+                sync.pushInBackground()
+            }
         }
     }
 
@@ -373,9 +383,16 @@ class AppState(
     /** Toggles the read flag on [entryId], refreshing [entryRead] and the count. */
     fun toggleEntryRead(entryId: String) {
         scope.launch {
-            val entry = withDb { db.entry.selectById(entryId) } ?: return@launch
-            val next = !entry.extRead
-            withDb { db.entry.updateReadAndReadSynced(entryId, next, false) }
+            val next = withDb {
+                var result: Boolean? = null
+                db.transaction {
+                    val entry = db.entry.selectById(entryId) ?: return@transaction
+                    val value = !entry.extRead
+                    db.entry.updateReadAndReadSynced(entryId, value, false)
+                    result = value
+                }
+                result
+            } ?: return@launch
             entryRead = next
             refreshUnreadCount()
             sync.pushInBackground()
@@ -388,7 +405,7 @@ class AppState(
      * following one from a curated collection. Returns the stored feed.
      */
     suspend fun addFeedByUrl(rawUrl: String): Result<FeedTable.Feed> = withDb {
-        runCatching {
+        try {
             val result = backend(db, userAgent).addFeed(rawUrl.trim().withHttpsScheme().toUrl(), null)
             var storedFeed = result.feed
             db.transaction {
@@ -407,6 +424,16 @@ class AppState(
                 }
                 storedFeed = feed
                 db.feed.insertOrReplace(feed)
+                // Remove feed-level links the fresh document no longer has,
+                // then refresh the rest in place.
+                val cachedLinks = db.link.selectByFeedId(feed.id)
+                cachedLinks
+                    .filter { cached ->
+                        result.feedLinks.none { fresh ->
+                            cached.href == fresh.href && cached.rel == fresh.rel
+                        }
+                    }
+                    .forEach { link -> link.id?.let { db.link.deleteById(it) } }
                 db.link.insertForFeed(feed.id, result.feedLinks)
                 val localStates = db.entry.selectLocalStatesByFeedId(feed.id)
                 val entries = result.entries.map { (entry, _) ->
@@ -435,7 +462,11 @@ class AppState(
             if (db.conf.select().backend == ConfTable.Backend.Miniflux) {
                 sync.runInBackground(SyncReason.Background)
             }
-            storedFeed
+            Result.success(storedFeed)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
@@ -448,11 +479,18 @@ class AppState(
     suspend fun deleteFeed(feedId: String) {
         withDb {
             // A server-side delete is best effort; the local rows go either way.
-            runCatching { backend(db, userAgent).deleteFeed(feedId) }
-                .onFailure { println("vesti: could not delete the feed on the server: $it") }
+            try {
+                backend(db, userAgent).deleteFeed(feedId)
+                    .onFailure { println("vesti: could not delete the feed on the server: $it") }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                println("vesti: could not delete the feed on the server: $t")
+            }
             db.transaction {
                 db.link.deleteForFeed(feedId)
                 db.entry.deleteByFeedId(feedId)
+                db.feedTag.deleteByFeedId(feedId)
                 db.feed.deleteById(feedId)
             }
         }
@@ -517,9 +555,13 @@ class AppState(
         if (manual) updateMessage = null
         scope.launch {
             val status = try {
-                runCatching {
+                try {
                     evaluateUpdate(service.currentVersionCode, service.currentBuildTime, service.fetchLatest())
-                }.getOrDefault(UpdateStatus.Unknown)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (_: Throwable) {
+                    UpdateStatus.Unknown
+                }
             } finally {
                 updateBusy = false
             }
@@ -555,9 +597,13 @@ class AppState(
         scope.launch {
             val installFailed = getString(Res.string.could_not_install_update)
             val result = try {
-                runCatching {
+                try {
                     service.install(manifest) { updateProgress = it }
-                }.getOrDefault(UpdateInstallResult.Failed(installFailed))
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (_: Throwable) {
+                    UpdateInstallResult.Failed(installFailed)
+                }
             } finally {
                 updateBusy = false
                 updateProgress = null
@@ -712,8 +758,8 @@ class AppState(
         clearEntryOverrides()
         scope.launch {
             withDb {
-                db.conf.delete()
                 db.transaction {
+                    db.conf.delete()
                     db.link.deleteAll()
                     db.entry.deleteAll()
                     db.feed.deleteAll()
@@ -751,6 +797,7 @@ class AppState(
             return
         }
         podcastPlayer.stop()
+        clearEntryOverrides()
         withDb {
             db.conf.update { it.copy(minifluxUrl = null, minifluxToken = null) }
         }

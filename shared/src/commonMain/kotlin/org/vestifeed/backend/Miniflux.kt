@@ -34,10 +34,24 @@ class Miniflux(
         api.getFeeds().map(MinifluxMapping::toFeed)
 
     override suspend fun updateFeedTitle(feedId: String, newTitle: String): Result<Unit> =
-        runCatching { api.updateFeedTitle(feedId, newTitle) }
+        try {
+            api.updateFeedTitle(feedId, newTitle)
+            Result.success(Unit)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
 
     override suspend fun deleteFeed(feedId: String): Result<Unit> =
-        runCatching { api.deleteFeed(feedId) }
+        try {
+            api.deleteFeed(feedId)
+            Result.success(Unit)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
 
     override suspend fun sync(initial: Boolean) {
         MinifluxSync(api, db).sync(initial)

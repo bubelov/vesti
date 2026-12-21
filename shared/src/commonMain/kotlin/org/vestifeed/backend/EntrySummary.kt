@@ -21,10 +21,18 @@ internal fun String.toEntrySummary(
 ): String {
     val firstParagraph = firstNonTocParagraph(minParagraphLength)
     if (firstParagraph.isNotEmpty()) {
-        return firstParagraph.take(maxLength)
+        return firstParagraph.takeSafely(maxLength)
     }
 
-    return stripHtml().take(maxLength)
+    return stripHtml().takeSafely(maxLength)
+}
+
+/** Caps the text without leaving half of a surrogate pair at the end. */
+private fun String.takeSafely(maxLength: Int): String {
+    if (length <= maxLength) return this
+    var end = maxLength.coerceAtLeast(0)
+    if (end > 0 && this[end - 1].isHighSurrogate()) end--
+    return substring(0, end)
 }
 
 private fun String.firstNonTocParagraph(minLength: Int): String {
@@ -79,5 +87,5 @@ private fun String.stripHtml(): String {
         .trim()
 }
 
-private val TAG_REGEX = Regex("<[^>]*>")
+private val TAG_REGEX = Regex("</?[A-Za-z][^>]*>|<![^>]*>")
 private val ENCODED_TAG_REGEX = Regex("</?[A-Za-z][A-Za-z0-9:-]*(?:\\s[^>]*)?/?>")

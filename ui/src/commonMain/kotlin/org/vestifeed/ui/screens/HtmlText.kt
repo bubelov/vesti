@@ -31,6 +31,7 @@ internal fun stripHtml(html: String, preserveParagraphs: Boolean = false): Strin
             .replace(BR, "\n")
             .replace(LINE_END, "\n")
             .replace(PARAGRAPH_END, "\n\n")
+            .replace(PARAGRAPH_START, "\n\n")
             .replace(TAG, "")
     } else {
         // Block-level tags separate runs of text; inline tags (<em>, <b>,
@@ -53,7 +54,7 @@ internal fun stripHtml(html: String, preserveParagraphs: Boolean = false): Strin
     }
 }
 
-private val TAG = Regex("<[^>]*>")
+private val TAG = Regex("</?[A-Za-z][^>]*>|<![^>]*>")
 private val BLOCK_TAG = Regex(
     "</?(?:p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|h[1-6]|ul|ol|li|table|tr|td|th|dl|dt|dd|br)\\b[^>]*>",
     RegexOption.IGNORE_CASE,
@@ -80,6 +81,12 @@ private val BR = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
  * lines, not separate paragraphs.
  */
 private val LINE_END = Regex("</(?:li|tr|dt|dd)\\s*>", RegexOption.IGNORE_CASE)
+
+/** Starts of paragraph-level blocks; text before them is separated as well. */
+private val PARAGRAPH_START = Regex(
+    "<(?:p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|h[1-6]|ul|ol|table|dl)\\b[^>]*>",
+    RegexOption.IGNORE_CASE,
+)
 
 /** Ends of paragraph-level blocks; these get a blank line before the next one. */
 private val PARAGRAPH_END = Regex(

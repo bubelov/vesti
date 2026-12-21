@@ -12,9 +12,12 @@ fun String.toUrl(): Url = toUrlOrNull() ?: throw IllegalArgumentException("Not a
  */
 fun String.withHttpsScheme(): String = when {
     startsWith("//") -> "https:$this"
-    contains("://") -> this
+    SCHEME_PREFIX.containsMatchIn(this) -> this
     else -> "https://$this"
 }
+
+/** A leading `scheme://`; a `://` later in the path or query is not a scheme. */
+private val SCHEME_PREFIX = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
 
 /**
  * Parses [this] into an absolute HTTP(S) [Url], or null when it is not one.

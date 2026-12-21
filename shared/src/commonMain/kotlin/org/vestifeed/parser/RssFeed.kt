@@ -92,7 +92,7 @@ data class RssItemSource(
 fun rssFeed(document: Document): Result<RssFeed> {
     val root = document.children().firstOrNull()
         ?: return Result.failure(Exception("RSS document is empty"))
-    val rawVersion = root.attr("version")
+    val rawVersion = root.attr("version").trim()
 
     if (rawVersion.isBlank()) {
         return Result.failure(Exception("RSS version is missing"))

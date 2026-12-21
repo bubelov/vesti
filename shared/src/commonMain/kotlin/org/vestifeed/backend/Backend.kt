@@ -7,6 +7,7 @@ import org.vestifeed.db.table.EntryTable
 import org.vestifeed.db.table.FeedTable
 import org.vestifeed.db.table.LinkTable
 import org.vestifeed.util.toUrl
+import org.vestifeed.util.withHttpsScheme
 
 abstract class Backend(protected val db: Database) {
     data class AddFeedResult(
@@ -70,7 +71,7 @@ suspend fun backend(db: Database, userAgent: String = ""): Backend {
 }
 
 private fun minifluxApiBaseUrl(serverUrl: String): Url =
-    "${serverUrl.trim().trimEnd('/')}/v1/".toUrl()
+    "${serverUrl.trim().trimEnd('/').withHttpsScheme()}/v1/".toUrl()
 
 /**
  * Checks a Miniflux server URL and token without persisting them.

@@ -68,7 +68,7 @@ class TagTable(private val conn: SQLiteConnection) {
             """
             SELECT id, name, ext_source, ext_miniflux_id
             FROM tag
-            ORDER BY name;
+            ORDER BY name COLLATE NOCASE;
             """
         ).use { stmt ->
             return buildList {

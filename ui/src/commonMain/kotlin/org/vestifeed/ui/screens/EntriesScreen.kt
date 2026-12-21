@@ -315,19 +315,21 @@ internal fun EntriesScreen(
 
     fun onEntryClick(row: EntryRow) {
         scope.launch {
-            state.withDb { state.db.entry.updateReadAndReadSynced(row.id, true, false) }
-            // Reflect the read state right away, just like the explicit
-            // mark-as-read action: opening in the browser keeps this screen
-            // visible, so waiting for a sync would leave the row unread.
-            rows = if (screen.list.removesOnRead()) {
-                snapToTopIfRemovingFirstVisibleRow(row)
-                rows.filterNot { it.id == row.id }
-            } else {
-                rows.map { if (it.id == row.id) it.copy(read = true) else it }
+            if (!row.read) {
+                state.withDb { state.db.entry.updateReadAndReadSynced(row.id, true, false) }
+                // Reflect the read state right away, just like the explicit
+                // mark-as-read action: opening in the browser keeps this screen
+                // visible, so waiting for a sync would leave the row unread.
+                rows = if (screen.list.removesOnRead()) {
+                    snapToTopIfRemovingFirstVisibleRow(row)
+                    rows.filterNot { it.id == row.id }
+                } else {
+                    rows.map { if (it.id == row.id) it.copy(read = true) else it }
+                }
+                refreshKey++
+                state.refreshUnreadCount()
+                state.sync.pushInBackground()
             }
-            refreshKey++
-            state.refreshUnreadCount()
-            state.sync.pushInBackground()
             val href = if (row.openInBrowser) state.withDb { alternateHref(state, row.id) } else null
             if (href != null) {
                 state.platform.openUrl(href, row.useBuiltInBrowser)

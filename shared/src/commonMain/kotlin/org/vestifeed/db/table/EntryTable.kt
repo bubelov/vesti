@@ -440,10 +440,11 @@ class EntryTable(private val conn: SQLiteConnection) {
     suspend fun selectUnreadCountsByFeedId(): Map<String, Int> {
         conn.prepare(
             """
-            SELECT feed_id, COUNT(*)
-            FROM entry
-            WHERE ext_read = 0
-            GROUP BY feed_id;
+            SELECT e.feed_id, COUNT(*)
+            FROM entry e
+            JOIN feed f ON f.id = e.feed_id
+            WHERE e.ext_read = 0
+            GROUP BY e.feed_id;
             """
         ).use { stmt ->
             return buildMap {

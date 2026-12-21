@@ -151,7 +151,13 @@ fun FeedSettingsScreen(state: AppState, feedId: String) {
                         )
                         state.withDb {
                             state.db.feed.insertOrReplace(updated)
-                            runCatching { backend(state.db, state.userAgent).updateFeedTitle(feedId, title) }
+                            try {
+                                backend(state.db, state.userAgent).updateFeedTitle(feedId, title)
+                            } catch (c: kotlinx.coroutines.CancellationException) {
+                                throw c
+                            } catch (t: Throwable) {
+                                println("vesti: could not rename the feed on the server: $t")
+                            }
                         }
                         feed = updated
                         message = getString(Res.string.saved)
