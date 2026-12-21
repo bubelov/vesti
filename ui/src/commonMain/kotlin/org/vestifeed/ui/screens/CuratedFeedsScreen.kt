@@ -89,10 +89,13 @@ private sealed interface CatalogState {
 private fun rememberCatalog(state: AppState): CatalogState {
     var result by remember { mutableStateOf<CatalogState>(CatalogState.Loading) }
     LaunchedEffect(Unit) {
-        result = runCatching { state.curatedFeeds() }.fold(
-            onSuccess = { CatalogState.Ready(it) },
-            onFailure = { CatalogState.Failed(it.message ?: it.toString()) },
-        )
+        result = try {
+            CatalogState.Ready(state.curatedFeeds())
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            CatalogState.Failed(t.message ?: t.toString())
+        }
     }
     return result
 }
@@ -368,7 +371,7 @@ private fun SourceFooter(catalog: CuratedCatalog, state: AppState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        TextButton(onClick = { state.platform.openUrl(catalog.source, false) }) {
+        TextButton(onClick = { state.platform.openUrl(catalog.source, state.conf.useBuiltInBrowser) }) {
             Text(stringResource(Res.string.view_collection_source))
         }
     }

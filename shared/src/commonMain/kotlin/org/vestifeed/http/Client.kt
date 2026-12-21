@@ -98,7 +98,12 @@ internal fun HttpClientConfig<*>.vestiUserAgent(userAgent: String) {
 fun vestiFetchHttpClient(
     userAgent: String,
     requestTimeoutMillis: Long? = null,
+    socketTimeoutMillis: Long? = null,
 ): HttpClient = HttpClient {
-    vestiTimeouts(requestTimeoutMillis)
+    if (socketTimeoutMillis != null) {
+        vestiTimeouts(requestTimeoutMillis, socketTimeoutMillis)
+    } else {
+        vestiTimeouts(requestTimeoutMillis)
+    }
     vestiUserAgent(userAgent)
 }

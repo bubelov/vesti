@@ -124,4 +124,24 @@ class EntrySummaryTest {
 
         assert(summary.contains("\uD83D\uDE00")) { "got: $summary" }
     }
+
+    @Test
+    fun scriptStringsDoNotBecomeTheSummaryParagraph() {
+        val html = "<script>const x = '<p>${"a".repeat(100)}</p>';</script><p>Tiny</p>"
+
+        val summary = html.toEntrySummary()
+
+        assert(!summary.contains("aaaa")) { "got: $summary" }
+        assert(summary == "Tiny") { "got: $summary" }
+    }
+
+    @Test
+    fun doubleEncodedMarkupIsStrippedFromTheSummary() {
+        val html = "&lt;p&gt;${"a".repeat(90)}&lt;/p&gt;"
+
+        val summary = html.toEntrySummary()
+
+        assert(!summary.contains("<p>")) { "got: $summary" }
+        assert(summary.startsWith("aaaa")) { "got: $summary" }
+    }
 }

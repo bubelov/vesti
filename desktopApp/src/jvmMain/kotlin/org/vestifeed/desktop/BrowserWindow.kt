@@ -91,12 +91,15 @@ private fun parseScriptId(reply: String?): Int? =
  * running yet, the window the click is about to create.
  */
 private fun raiseScript(browser: String): String {
-    val target = browser.escapeJs()
+    val target = browser.lowercase().escapeJs()
     return """
         var target = "$target";
 
         function matches(window) {
-            return window && (window.desktopFileName === target || window.resourceClass === target);
+            if (!window) return false;
+            var desktop = String(window.desktopFileName || "").toLowerCase();
+            var resource = String(window.resourceClass || "").toLowerCase();
+            return desktop === target || resource === target;
         }
 
         // The topmost window: a browser puts a link into its most recently used
@@ -181,5 +184,9 @@ private fun isKdeSession(): Boolean =
         ?.any { it.equals("KDE", ignoreCase = true) } == true
 
 /** A JavaScript string literal body safe to paste into the script. */
-private fun String.escapeJs(): String =
-    replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+private fun String.escapeJs(): String = replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+    .replace("\n", "\\n")
+    .replace("\r", "\\r")
+    .replace("\u2028", "\\u2028")
+    .replace("\u2029", "\\u2029")

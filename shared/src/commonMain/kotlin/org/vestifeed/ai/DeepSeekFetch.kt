@@ -29,8 +29,10 @@ class DeepSeekFetch(
     private val client: HttpClient = vestiFetchHttpClient(
         userAgent = userAgent,
         // The page is read server-side; a heavy page takes a few seconds, and
-        // DeepSeek gives up on its own well within a minute.
+        // DeepSeek gives up on its own well within a minute. The socket budget
+        // must match the request budget or a silent fetch fails at 10s.
         requestTimeoutMillis = 60_000,
+        socketTimeoutMillis = 60_000,
     ),
 ) {
     /**

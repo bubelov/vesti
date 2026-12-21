@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -88,6 +89,8 @@ import org.vestifeed.ui.resources.imported_feeds_count
 import org.vestifeed.ui.resources.no_feeds_yet
 import org.vestifeed.ui.resources.no_unread_entries
 import org.vestifeed.ui.resources.opml_xml
+import org.vestifeed.util.toUrl
+import org.vestifeed.util.withHttpsScheme
 import org.vestifeed.ui.resources.remove_feed
 import org.vestifeed.ui.resources.removed_feed
 import org.vestifeed.ui.resources.unread_entry_count
@@ -195,7 +198,8 @@ fun FeedsScreen(state: AppState) {
                     val xmlUrl = outline.xmlUrl ?: continue
                     if (xmlUrl.isBlank()) continue
                     try {
-                        val result = state.withDb { feedBackend.addFeed(xmlUrl.toUrl(), null) }
+                        val url = xmlUrl.trim().withHttpsScheme().toUrl()
+                        val result = state.withDb { feedBackend.addFeed(url, null) }
                         val feed = result.feed.withOpmlOverrides(outline)
                         state.withDb {
                             state.db.transaction {
@@ -222,6 +226,8 @@ fun FeedsScreen(state: AppState) {
                             }
                         }
                         count++
+                    } catch (c: CancellationException) {
+                        throw c
                     } catch (_: Throwable) {
                         // Skip feeds that fail to import; report the count.
                     }

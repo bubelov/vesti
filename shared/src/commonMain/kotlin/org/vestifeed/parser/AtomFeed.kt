@@ -203,7 +203,14 @@ fun atomEntries(document: Document): Result<List<AtomEntry>> {
                 content = AtomEntryContent(
                     type = contentType,
                     src = src,
-                    text = element.text(),
+                    // XHTML content carries child markup the reader needs to
+                    // keep; text() would concatenate the paragraphs into one
+                    // run-on string.
+                    text = if (contentType is AtomEntryContentType.Xhtml) {
+                        element.html()
+                    } else {
+                        element.text()
+                    },
                 )
             }
 

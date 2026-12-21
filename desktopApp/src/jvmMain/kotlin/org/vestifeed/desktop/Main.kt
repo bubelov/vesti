@@ -177,8 +177,9 @@ private fun startUi(
     // A first guess at the size, corrected once the window exists (see below).
     // Passing the saved size here keeps that correction small: the initial size
     // is applied as the content size, so the window lands a title bar tall.
+    // The saved size is still the restore size when the window starts
+    // maximized, so un-maximizing on a later launch returns to it.
     val initialSize = savedGeometry
-        ?.takeIf { !it.maximized }
         ?.let { DpSize(it.width.dp, it.height.dp) }
         ?: DpSize(1100.dp, 800.dp)
 
@@ -204,7 +205,18 @@ private fun startUi(
     // The window's close button and an installed update both end the app; either
     // way the geometry is saved first.
     val closeApp = {
-        persistGeometry(windowState, restoreSize, geometryFile)
+        runCatching {
+            if (geometryReady) {
+                persistGeometry(windowState, restoreSize, geometryFile)
+            } else {
+                // The startup size correction has not run yet; keep the saved
+                // geometry rather than overwriting it with the intermediate
+                // title-bar-inflated frame size.
+                savedGeometry?.let {
+                    WindowGeometry(it.width, it.height, it.maximized).save(geometryFile)
+                }
+            }
+        }.onFailure { println("vesti: could not save the window geometry: $it") }
         // Halt rather than let AWT tear the window down: its shutdown hook
         // un-maximizes the window for a frame (the resize flash on quit) and
         // Skiko then draws onto an X visual that is already destroyed
@@ -312,10 +324,14 @@ private fun startUi(
         LaunchedEffect(windowState) {
             snapshotFlow { windowState.placement to windowState.size }
                 .collectLatest { (placement, size) ->
+                    // Record the floating size before the debounce: a resize
+                    // followed immediately by maximizing cancels this collector,
+                    // and the saved restore size must still be the latest one.
+                    if (placement == WindowPlacement.Floating) restoreSize = size
                     delay(500)
                     if (!geometryReady) return@collectLatest
-                    if (placement == WindowPlacement.Floating) restoreSize = size
-                    persistGeometry(windowState, restoreSize, geometryFile)
+                    runCatching { persistGeometry(windowState, restoreSize, geometryFile) }
+                        .onFailure { println("vesti: could not save the window geometry: $it") }
                 }
         }
 

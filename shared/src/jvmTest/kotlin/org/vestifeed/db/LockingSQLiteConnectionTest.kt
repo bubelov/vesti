@@ -123,6 +123,30 @@ class LockingSQLiteConnectionTest {
         conn.close()
     }
 
+    @Test
+    fun caughtNestedTransactionFailureRollsBackOnlyTheNestedWork() = runBlocking<Unit> {
+        val conn = LockingSQLiteConnection(driver.open(":memory:"))
+        conn.execSQL("CREATE TABLE t (id INTEGER PRIMARY KEY);")
+
+        conn.transaction {
+            conn.prepare("INSERT INTO t (id) VALUES (1);").use { it.step() }
+            runCatching {
+                conn.transaction {
+                    conn.prepare("INSERT INTO t (id) VALUES (2);").use { it.step() }
+                    error("boom")
+                }
+            }
+            conn.prepare("INSERT INTO t (id) VALUES (3);").use { it.step() }
+        }
+
+        val ids = mutableListOf<Long>()
+        conn.prepare("SELECT id FROM t ORDER BY id;").use { stmt ->
+            while (stmt.step()) ids.add(stmt.getLong(0))
+        }
+        Assert.assertEquals(listOf(1L, 3L), ids)
+        conn.close()
+    }
+
     /**
      * A bare connection (the fallback path, which hand-built test doubles use)
      * must nest like the wrapped one. A second `BEGIN` on the same connection

@@ -302,7 +302,7 @@ integrate_desktop_entry() {
     fi
 
     # Exec values are quoted and backslash-escaped per the desktop entry spec.
-    exec_path="$(printf '%s' "$APPIMAGE" | sed -e 's/[\\"$`]/\\&/g')"
+    exec_path="$(printf '%s' "$APPIMAGE" | sed -e 's/[\\"$`]/\\&/g' -e 's/%/%%/g')"
 
     # Written next to the entry and moved into place, so a concurrent start
     # never sees a half-written file. The name has no .desktop suffix, which

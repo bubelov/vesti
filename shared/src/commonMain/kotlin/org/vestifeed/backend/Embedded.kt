@@ -108,7 +108,16 @@ open class Embedded(
         val feeds = db.feed.selectAll()
 
         for (feed in feeds) {
-            val feedEntries = fetcher.fetchEntries(feed)
+            // One broken feed must not stop every later feed in the list from
+            // syncing; skip it and continue with the rest.
+            val feedEntries = try {
+                fetcher.fetchEntries(feed)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                println("vesti: could not sync embedded feed ${feed.id}: $t")
+                continue
+            }
             db.transaction {
                 // The feed document never carries read/bookmark state; keep
                 // whatever the reader set locally instead of resetting it to

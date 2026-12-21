@@ -24,14 +24,18 @@ internal fun stripHtml(html: String, preserveParagraphs: Boolean = false): Strin
     var text = if (preserveParagraphs) {
         // Collapse the source's own formatting whitespace first, then turn
         // block boundaries into newlines so only real paragraph breaks remain.
+        // Remaining inline tags vanish without introducing a space between
+        // adjacent words.
         prose
             .replace(WHITESPACE, " ")
             .replace(BR, "\n")
             .replace(LINE_END, "\n")
             .replace(PARAGRAPH_END, "\n\n")
-            .replace(TAG, " ")
+            .replace(TAG, "")
     } else {
-        prose.replace(TAG, " ")
+        // Block-level tags separate runs of text; inline tags (<em>, <b>,
+        // <a>, …) must not split a word into pieces.
+        prose.replace(BLOCK_TAG, " ").replace(TAG, "")
     }
 
     // Decode references, then fold non-breaking spaces into ordinary ones so
@@ -50,6 +54,10 @@ internal fun stripHtml(html: String, preserveParagraphs: Boolean = false): Strin
 }
 
 private val TAG = Regex("<[^>]*>")
+private val BLOCK_TAG = Regex(
+    "</?(?:p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|h[1-6]|ul|ol|li|table|tr|td|th|dl|dt|dd|br)\\b[^>]*>",
+    RegexOption.IGNORE_CASE,
+)
 private val WHITESPACE = Regex("\\s+")
 private val HORIZONTAL_WHITESPACE = Regex("[\\t\\x0B\\f\\r ]+")
 private val SPACES_AROUND_NEWLINE = Regex(" *\\n *")

@@ -7,7 +7,11 @@ import java.util.concurrent.TimeUnit
  * fails or does not finish within two seconds.
  */
 internal fun runCommand(vararg command: String): String? = runCatching {
-    val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+    // Keep stderr out of the parsed stdout; callers read JSON or structured
+    // lines, and a toolkit warning on stderr would otherwise corrupt them.
+    val process = ProcessBuilder(*command)
+        .redirectError(ProcessBuilder.Redirect.DISCARD)
+        .start()
     val output = StringBuffer()
     // Drain the pipe concurrently: waiting first would deadlock on a command
     // whose output fills the pipe buffer, and reading first would make the
@@ -35,5 +39,6 @@ internal fun runCommand(vararg command: String): String? = runCatching {
         return@runCatching null
     }
     reader.join(1_000)
+    if (reader.isAlive) return@runCatching null
     if (process.exitValue() == 0) output.toString() else null
 }.getOrNull()

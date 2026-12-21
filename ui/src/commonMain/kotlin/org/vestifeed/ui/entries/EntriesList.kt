@@ -58,6 +58,14 @@ fun EntriesList.isAwaitingSync(
     feedCount: Int,
 ): Boolean = this is EntriesList.Unread && syncPending && rowCount == 0 && feedCount == 0
 
+/** Whether marking an entry read should remove it from the currently shown list. */
+fun EntriesList.removesOnRead(): Boolean =
+    this is EntriesList.Unread || this is EntriesList.BelongToFeed || this is EntriesList.BelongToTag
+
+/** Whether toggling a bookmark should remove the entry from the currently shown list. */
+fun EntriesList.removesOnBookmark(): Boolean =
+    this is EntriesList.Unread || this is EntriesList.Bookmarked || this is EntriesList.BelongToTag
+
 /**
  * A fully-resolved row the Compose list renders. The mapping (three-state
  * per-feed preview resolution, author inclusion) lives here so the composables

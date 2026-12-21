@@ -24,8 +24,19 @@ internal actual suspend fun <T> withTransaction(conn: SQLiteConnection, block: s
     val depth = transactionDepths[conn] ?: 0
     if (depth > 0) {
         transactionDepths[conn] = depth + 1
+        conn.execSQL("SAVEPOINT vesti_nested;")
         try {
-            return block()
+            val result = block()
+            conn.execSQL("RELEASE vesti_nested;")
+            return result
+        } catch (e: Throwable) {
+            try {
+                conn.execSQL("ROLLBACK TO vesti_nested;")
+                conn.execSQL("RELEASE vesti_nested;")
+            } catch (_: Throwable) {
+                // Ignored: the original exception is already on its way out.
+            }
+            throw e
         } finally {
             val remaining = (transactionDepths[conn] ?: 1) - 1
             if (remaining > 0) transactionDepths[conn] = remaining else transactionDepths.remove(conn)

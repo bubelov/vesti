@@ -57,6 +57,12 @@ class AppState(
     val db: Database,
     val scope: CoroutineScope,
     val userAgent: String,
+    /**
+     * Hosts that also run background work (Android) pass the same [Sync]
+     * instance to both the UI and the worker so their mutex and state are
+     * shared; other hosts let the UI create one.
+     */
+    val sync: Sync = Sync(scope, db, userAgent),
 ) {
     /**
      * Runs blocking database work on [ioDispatcher] and returns to the caller's
@@ -423,6 +429,12 @@ class AppState(
             }
             refreshUnreadCount()
             refreshHasPodcasts()
+            // A Miniflux feed creation returns no entries; pull them right
+            // away instead of leaving the new subscription empty until the
+            // next manual or background sync.
+            if (db.conf.select().backend == ConfTable.Backend.Miniflux) {
+                sync.runInBackground(SyncReason.Background)
+            }
             storedFeed
         }
     }
@@ -457,8 +469,6 @@ class AppState(
         curatedCatalog = loaded
         return loaded
     }
-
-    val sync = Sync(scope, db, userAgent)
 
     /** App-wide podcast playback, shared by the Podcasts tab and the mini player. */
     val podcastPlayer = PodcastPlayer(this)
@@ -503,13 +513,16 @@ class AppState(
     fun checkForUpdates(manual: Boolean = false) {
         val service = updates ?: return
         if (updateBusy) return
+        updateBusy = true
+        if (manual) updateMessage = null
         scope.launch {
-            updateBusy = true
-            if (manual) updateMessage = null
-            val status = runCatching {
-                evaluateUpdate(service.currentVersionCode, service.currentBuildTime, service.fetchLatest())
-            }.getOrDefault(UpdateStatus.Unknown)
-            updateBusy = false
+            val status = try {
+                runCatching {
+                    evaluateUpdate(service.currentVersionCode, service.currentBuildTime, service.fetchLatest())
+                }.getOrDefault(UpdateStatus.Unknown)
+            } finally {
+                updateBusy = false
+            }
             when (status) {
                 is UpdateStatus.Available ->
                     if (manual || !service.isDismissed(status.manifest.buildTime)) {
@@ -536,16 +549,19 @@ class AppState(
         val service = updates ?: return
         val manifest = availableUpdate ?: return
         if (updateBusy) return
+        updateBusy = true
+        updateProgress = null
+        updateMessage = null
         scope.launch {
-            updateBusy = true
-            updateProgress = null
-            updateMessage = null
             val installFailed = getString(Res.string.could_not_install_update)
-            val result = runCatching {
-                service.install(manifest) { updateProgress = it }
-            }.getOrDefault(UpdateInstallResult.Failed(installFailed))
-            updateBusy = false
-            updateProgress = null
+            val result = try {
+                runCatching {
+                    service.install(manifest) { updateProgress = it }
+                }.getOrDefault(UpdateInstallResult.Failed(installFailed))
+            } finally {
+                updateBusy = false
+                updateProgress = null
+            }
             when (result) {
                 UpdateInstallResult.Started -> availableUpdate = null
                 UpdateInstallResult.RestartRequired -> {

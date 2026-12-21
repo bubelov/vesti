@@ -18,7 +18,7 @@ class AndroidVestiPlatform(
     private val context: Context,
     updateManifestUrl: String = "",
     buildTime: Long = 0L,
-    userAgent: String = "",
+    private val userAgent: String = "",
 ) : VestiPlatform {
 
     /**
@@ -76,7 +76,12 @@ class AndroidVestiPlatform(
     override suspend fun cacheAudio(url: String, onProgress: (Double?) -> Unit): String? =
         withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "audio").apply { mkdirs() }
-            downloadToFile(url, File(dir, audioFileName(url)), onProgress)
+            downloadToFile(
+                url,
+                File(dir, audioFileName(url)),
+                onProgress,
+                userAgent = userAgent.ifBlank { "Vesti" },
+            )
         }
 
     /**
@@ -131,6 +136,7 @@ internal fun downloadToFile(
     file: File,
     onProgress: (Double?) -> Unit,
     reuseExisting: Boolean = true,
+    userAgent: String = "Vesti",
 ): String? {
     if (reuseExisting && file.exists() && file.length() > 0) {
         onProgress(1.0)
@@ -143,24 +149,27 @@ internal fun downloadToFile(
             connectTimeout = 15_000
             readTimeout = 30_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Vesti")
+            setRequestProperty("User-Agent", userAgent)
         }
-        connection.connect()
-        val total = connection.contentLengthLong.takeIf { it > 0 }
-        connection.inputStream.use { input ->
-            tmp.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                var read = 0L
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    output.write(buffer, 0, n)
-                    read += n
-                    onProgress(total?.let { read.toDouble() / it })
+        try {
+            connection.connect()
+            val total = connection.contentLengthLong.takeIf { it > 0 }
+            connection.inputStream.use { input ->
+                tmp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var read = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        output.write(buffer, 0, n)
+                        read += n
+                        onProgress(total?.let { read.toDouble() / it })
+                    }
                 }
             }
+        } finally {
+            connection.disconnect()
         }
-        connection.disconnect()
         if (file.exists()) file.delete()
         if (!tmp.renameTo(file)) error("Could not move ${tmp.name} into place")
         file.absolutePath

@@ -182,6 +182,7 @@ class Handler(BaseHTTPRequestHandler):
             headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
         )
 
+        headers_sent = False
         try:
             with OPENER.open(request, timeout=TIMEOUT) as response:
                 final = urllib.parse.urlsplit(response.geturl())
@@ -207,6 +208,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_header("Transfer-Encoding", "chunked")
                 self.end_headers()
+                headers_sent = True
                 if head:
                     return
 
@@ -215,12 +217,19 @@ class Handler(BaseHTTPRequestHandler):
                     chunk = response.read(CHUNK)
                     if not chunk:
                         break
+                    if total + len(chunk) > MAX_BYTES:
+                        # Headers are already out; closing without the final
+                        # chunk lets the client detect the truncation instead
+                        # of accepting a silently shortened 200 response.
+                        self.close_connection = True
+                        return
                     total += len(chunk)
-                    if total > MAX_BYTES:
-                        break
                     self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
                 self.wfile.write(b"0\r\n\r\n")
         except urllib.error.HTTPError as error:
+            if headers_sent:
+                self.close_connection = True
+                return
             # Forward the upstream status (e.g. 401/404) so callers can react.
             body = b""
             try:
@@ -237,8 +246,14 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             if not head and body:
                 self.wfile.write(body)
-        except Exception as error:  # noqa: BLE001
-            self.send_error(502, "upstream error: %s" % error)
+        except Exception:  # noqa: BLE001
+            if headers_sent:
+                # The response has already started; a new status line would be
+                # written into the body. Drop the connection so the client sees
+                # an incomplete response.
+                self.close_connection = True
+                return
+            self.send_error(502, "upstream error")
 
 
 def main():

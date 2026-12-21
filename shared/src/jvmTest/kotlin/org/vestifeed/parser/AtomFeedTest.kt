@@ -186,6 +186,24 @@ class AtomFeedTest {
      * title, which is what a descendant search would have done.
      */
     @Test
+    fun xhtmlContentKeepsItsMarkup() {
+        val atom = atomFeedOf(
+            """
+            <entry>
+              <id>urn:one</id>
+              <title>Rich content</title>
+              <updated>2026-11-01T00:00:00Z</updated>
+              <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>One</p><p>Two</p></div></content>
+            </entry>
+            """,
+        )
+
+        val content = atom.entries.single().content.text
+        assertTrue("got: $content", content.contains("<p>One</p>"))
+        assertTrue("got: $content", content.contains("<p>Two</p>"))
+    }
+
+    @Test
     fun feedWithoutATitleIsRejectedInsteadOfBorrowingAnEntryTitle() {
         val result = feed(
             """

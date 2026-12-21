@@ -7,12 +7,32 @@ import java.io.File
  * instance lock, the saved window geometry and the remembered update prompts.
  * Follows each platform's convention rather than one shared path.
  */
-internal fun dataDirectory(): File {
-    val os = System.getProperty("os.name").lowercase()
-    val home = System.getProperty("user.home")
+internal fun dataDirectory(): File =
+    dataDirectoryFor(
+        osName = System.getProperty("os.name"),
+        home = System.getProperty("user.home"),
+        env = System::getenv,
+    )
+
+/**
+ * Implemented with its inputs injected so the path rules can be tested. An
+ * empty or relative XDG_DATA_HOME/APPDATA is ignored (the XDG spec requires
+ * absolute paths), falling back to the default under the home directory.
+ */
+internal fun dataDirectoryFor(
+    osName: String,
+    home: String,
+    env: (String) -> String?,
+): File {
+    val os = osName.lowercase()
+    fun envDir(name: String): String? = env(name)
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::File)
+        ?.takeIf { it.isAbsolute }
+        ?.path
     return when {
-        os.contains("win") -> File(System.getenv("APPDATA") ?: home, "Vesti")
+        os.contains("win") -> File(envDir("APPDATA") ?: home, "Vesti")
         os.contains("mac") -> File(home, "Library/Application Support/Vesti")
-        else -> File(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share", "Vesti")
+        else -> File(envDir("XDG_DATA_HOME") ?: "$home/.local/share", "Vesti")
     }
 }

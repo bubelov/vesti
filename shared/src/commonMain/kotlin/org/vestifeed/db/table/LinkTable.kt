@@ -439,7 +439,13 @@ class LinkTable(private val conn: SQLiteConnection) {
      */
     suspend fun hasAudioEnclosures(): Boolean {
         conn.prepare(
-            "SELECT EXISTS(SELECT 1 FROM link WHERE rel = 'Enclosure' AND type LIKE 'audio%');"
+            """
+            SELECT EXISTS(
+                SELECT 1 FROM link l
+                JOIN entry e ON e.id = l.entry_id
+                WHERE l.rel = 'Enclosure' AND l.type LIKE 'audio%'
+            );
+            """
         ).use { stmt ->
             return stmt.step() && stmt.getInt(0) == 1
         }

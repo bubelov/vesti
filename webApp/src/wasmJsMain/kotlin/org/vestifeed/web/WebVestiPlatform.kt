@@ -52,19 +52,35 @@ class WebVestiPlatform : VestiPlatform {
 
 // Kotlin/Wasm only allows `js(...)` in top-level functions or property
 // initializers, so the interop lives outside the class.
-private fun openUrlJs(url: String): Unit = js("window.open(url, '_blank')")
+private fun openUrlJs(url: String): Unit = js("window.open(url, '_blank', 'noopener')")
 
 private fun shareTextJs(text: String): Unit =
-    js("navigator.share ? navigator.share({ text: text }) : navigator.clipboard && navigator.clipboard.writeText(text)")
+    js("""{
+        function fallback() {
+            if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function() {});
+        }
+        if (navigator.share) {
+            navigator.share({ text: text }).catch(fallback);
+        } else {
+            fallback();
+        }
+    }""")
 
 private fun playAudioJs(url: String): Unit =
-    js("{ (window.__vestiAudio = window.__vestiAudio || new Audio()).src = url; window.__vestiAudio.play() }")
+    js("""{
+        (window.__vestiAudio = window.__vestiAudio || new Audio()).src = url;
+        var p = window.__vestiAudio.play();
+        if (p && p.catch) p.catch(function() {});
+    }""")
 
 private fun stopAudioJs(): Unit =
     js("{ if (window.__vestiAudio) { window.__vestiAudio.pause(); window.__vestiAudio.currentTime = 0 } }")
 
 private fun audioCurrentTimeJs(): Double =
-    js("(window.__vestiAudio ? window.__vestiAudio.currentTime : NaN)")
+    js("""(function() {
+        var a = window.__vestiAudio;
+        return (a && !a.paused && !a.ended && !a.error && a.readyState >= 1) ? a.currentTime : NaN;
+    })()""")
 
 private fun audioDurationJs(): Double =
     js("(window.__vestiAudio ? window.__vestiAudio.duration : NaN)")

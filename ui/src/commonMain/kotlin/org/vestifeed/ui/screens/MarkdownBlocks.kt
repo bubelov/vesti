@@ -209,7 +209,9 @@ private val QUOTE = Regex("""^>\s*""")
 
 private val REFERENCE_DEFINITION = Regex("""^\[[^\]]+]:\s*\S+""")
 
-private val INLINE_LINK = Regex("""\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)""")
+private val INLINE_LINK = Regex(
+    """\[([^\]]*)\]\(\s*((?:[^()\s]+|\([^()\s]*\))+)(?:\s+"[^"]*")?\s*\)""",
+)
 
 /** `![alt](src)` inside running text, as opposed to alone on its line. */
 private val INLINE_IMAGE = Regex("""!\[[^\]]*\]\(\s*[^)\s]+[^)]*\)""")

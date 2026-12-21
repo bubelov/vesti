@@ -78,7 +78,13 @@ function stepRequest(id, requestData) {
             'rows': [],
             'columnTypes': []
         };
-        statement.reset();
+        // In sqlite-wasm, reset() throws the previous step's error code even
+        // though sqlite3_reset has already reset the statement. Ignore that
+        // stale error so corrected bindings can retry on the same statement.
+        try {
+            statement.reset();
+        } catch (_) {
+        }
         statement.clearBindings();
         for (let i = 0; i < requestData.bindings.length; i++) {
             statement.bind(i + 1, requestData.bindings[i]);
@@ -155,8 +161,11 @@ function handleMessage(e) {
 }
 
 const messageQueue = [];
+let initError = null;
 onmessage = (e) => {
-    if (!sqlite3) {
+    if (initError !== null) {
+        postMessage({'id': e.data && e.data.id, 'error': initError});
+    } else if (!sqlite3) {
         messageQueue.push(e);
     } else {
         handleMessage(e);
@@ -167,5 +176,11 @@ sqlite3InitModule().then(instance => {
     sqlite3 = instance;
     while (messageQueue.length > 0) {
         handleMessage(messageQueue.shift());
+    }
+}).catch(error => {
+    initError = "SQLite initialization failed: " + (error && error.message ? error.message : String(error));
+    while (messageQueue.length > 0) {
+        const queued = messageQueue.shift();
+        postMessage({'id': queued.data && queued.data.id, 'error': initError});
     }
 });

@@ -93,8 +93,19 @@ internal class LockingSQLiteConnection(
         try {
             if (transactionDepth > 0) {
                 transactionDepth++
+                delegate.execSQL("SAVEPOINT vesti_nested;")
                 try {
-                    return block()
+                    val result = block()
+                    delegate.execSQL("RELEASE vesti_nested;")
+                    return result
+                } catch (e: Throwable) {
+                    try {
+                        delegate.execSQL("ROLLBACK TO vesti_nested;")
+                        delegate.execSQL("RELEASE vesti_nested;")
+                    } catch (_: Throwable) {
+                        // Ignored: the original exception is already on its way out.
+                    }
+                    throw e
                 } finally {
                     transactionDepth--
                 }

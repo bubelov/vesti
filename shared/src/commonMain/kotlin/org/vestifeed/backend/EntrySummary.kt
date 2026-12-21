@@ -30,7 +30,11 @@ internal fun String.toEntrySummary(
 private fun String.firstNonTocParagraph(minLength: Int): String {
     if (isEmpty()) return ""
 
-    val withoutToc = TABLE_OF_CONTENTS_REGEX.replace(this, " ")
+    // Remove non-prose blocks before looking for paragraphs, so a '<p>' inside
+    // a script string or HTML comment is never picked as the summary.
+    val prose = SCRIPT_OR_STYLE_REGEX.replace(this, " ")
+    val cleaned = COMMENT_REGEX.replace(prose, " ")
+    val withoutToc = TABLE_OF_CONTENTS_REGEX.replace(cleaned, " ")
 
     for (match in PARAGRAPH_REGEX.findAll(withoutToc)) {
         val text = match.groupValues[1].stripHtml()
@@ -60,14 +64,20 @@ private val PARAGRAPH_REGEX = Regex(
 )
 
 private fun String.stripHtml(): String {
-    return this
+    val decoded = this
         .replace(SCRIPT_OR_STYLE_REGEX, " ")
         .replace(COMMENT_REGEX, " ")
         .replace(TAG_REGEX, " ")
         .decodeHtmlEntities()
         .replace('\u00A0', ' ')
+    // Some feeds double-encode their HTML, so tags appear only after entity
+    // decoding. Strip markup-looking tags again without eating comparisons
+    // like "x < y > z".
+    return decoded
+        .replace(ENCODED_TAG_REGEX, " ")
         .replace(Regex("\\s+"), " ")
         .trim()
 }
 
 private val TAG_REGEX = Regex("<[^>]*>")
+private val ENCODED_TAG_REGEX = Regex("</?[A-Za-z][A-Za-z0-9:-]*(?:\\s[^>]*)?/?>")

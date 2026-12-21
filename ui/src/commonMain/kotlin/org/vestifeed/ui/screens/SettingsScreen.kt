@@ -36,11 +36,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -449,6 +451,15 @@ private fun ApiKeySetting(key: String, onKeyChange: (String) -> Unit) {
         delay(ApiKeySaveDelayMillis)
         saved = next
         onKeyChange(next)
+    }
+    // Leaving the screen before the debounce fires must not discard the key.
+    val latestText by rememberUpdatedState(text)
+    val latestSaved by rememberUpdatedState(saved)
+    DisposableEffect(Unit) {
+        onDispose {
+            val next = latestText.trim()
+            if (next != latestSaved) onKeyChange(next)
+        }
     }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {

@@ -23,10 +23,13 @@ internal const val VESTI_SOCKET_TIMEOUT_MILLIS: Long = 10_000
  * [requestTimeoutMillis] caps the whole exchange; the default (`null`) leaves
  * it unbounded, matching OkHttp, which only bounds connect and reads.
  */
-internal fun HttpClientConfig<*>.vestiTimeouts(requestTimeoutMillis: Long? = null) {
+internal fun HttpClientConfig<*>.vestiTimeouts(
+    requestTimeoutMillis: Long? = null,
+    socketTimeoutMillis: Long = VESTI_SOCKET_TIMEOUT_MILLIS,
+) {
     install(HttpTimeout) {
         connectTimeoutMillis = VESTI_CONNECT_TIMEOUT_MILLIS
-        socketTimeoutMillis = VESTI_SOCKET_TIMEOUT_MILLIS
+        this.socketTimeoutMillis = socketTimeoutMillis
         this.requestTimeoutMillis = requestTimeoutMillis
     }
 }

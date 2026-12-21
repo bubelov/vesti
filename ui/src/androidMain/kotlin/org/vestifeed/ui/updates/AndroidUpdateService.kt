@@ -88,7 +88,13 @@ class AndroidUpdateService(
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val file = File(dir, "vesti-update.apk")
             // Always re-download: a cached older APK would install the wrong build.
-            downloadToFile(manifest.apk, file, onProgress, reuseExisting = false)?.let(::File)
+            downloadToFile(
+                manifest.apk,
+                file,
+                onProgress,
+                reuseExisting = false,
+                userAgent = userAgent.ifBlank { "Vesti" },
+            )?.let(::File)
         } ?: return UpdateInstallResult.Failed("Could not download the update")
 
         return launchInstaller(apk)

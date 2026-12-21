@@ -15,11 +15,12 @@ class VestiComposeView(context: Context) : AbstractComposeView(context) {
     var database: Database? = null
     var platform: VestiPlatform? = null
     var userAgent: String = ""
+    var sync: org.vestifeed.sync.Sync? = null
 
     @Composable
     override fun Content() {
         val db = database ?: return
         val platform = platform ?: return
-        VestiApp(platform = platform, database = db, userAgent = userAgent)
+        VestiApp(platform = platform, database = db, userAgent = userAgent, sync = sync)
     }
 }

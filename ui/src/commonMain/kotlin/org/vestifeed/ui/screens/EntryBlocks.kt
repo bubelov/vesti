@@ -134,11 +134,15 @@ private fun stripHtmlAndLinks(html: String): Pair<String, List<LinkSpan>> {
         val anchorText = stripHtml(match.groupValues[2], preserveParagraphs = true).trim()
         if (anchorText.isEmpty()) continue
 
-        val prefixLength = stripHtml(
-            html.substring(0, match.range.first),
-            preserveParagraphs = true,
-        ).length
-        val from = maxOf(cursor, prefixLength - 1).coerceIn(0, text.length)
+        // The sentinel keeps trailing whitespace before the anchor from being
+        // trimmed away, so this is the exact offset where the anchor begins
+        // in the stripped document.
+        val prefixHtml = html.substring(0, match.range.first) + "\u0000"
+        val prefixLength = stripHtml(prefixHtml, preserveParagraphs = true)
+            .indexOf('\u0000')
+            .takeIf { it >= 0 }
+            ?: stripHtml(html.substring(0, match.range.first), preserveParagraphs = true).length
+        val from = maxOf(cursor, prefixLength).coerceIn(0, text.length)
         val start = text.indexOf(anchorText, from).takeIf { it >= 0 }
             ?: text.indexOf(anchorText, cursor).takeIf { it >= 0 }
             ?: continue
@@ -173,12 +177,20 @@ internal fun resolveLink(href: String, baseUrl: String?): String? {
  * absolute `http(s)` URL is dropped.
  */
 private fun imageSrc(html: String, baseUrl: String?): String? {
-    val src = IMG_SRC.find(html)?.groupValues?.get(1)?.trim()?.decodeHtmlEntities().orEmpty()
-    if (src.isEmpty()) return null
-    val resolved = resolveLink(src, baseUrl) ?: return null
-    return resolved.takeIf {
-        it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+    // Look through every candidate (src and lazy-load data-src) and take the
+    // first one that resolves to an http(s) URL, so a placeholder data URI in
+    // src does not hide a real data-src image.
+    for (match in IMG_SRC.findAll(html)) {
+        val src = match.groupValues[1].trim().decodeHtmlEntities()
+        if (src.isEmpty()) continue
+        val resolved = resolveLink(src, baseUrl) ?: continue
+        if (resolved.startsWith("http://", ignoreCase = true) ||
+            resolved.startsWith("https://", ignoreCase = true)
+        ) {
+            return resolved
+        }
     }
+    return null
 }
 
 /**
@@ -191,7 +203,7 @@ private val HEADING_OR_IMG = Regex(
 )
 
 private val IMG_SRC = Regex(
-    """\bsrc\s*=\s*["']([^"']+)["']""",
+    """(?:data-src|src)\s*=\s*["']([^"']+)["']""",
     RegexOption.IGNORE_CASE,
 )
 

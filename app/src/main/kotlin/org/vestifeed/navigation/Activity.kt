@@ -16,7 +16,7 @@ class Activity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        requestNotificationPermission()
+        if (savedInstanceState == null) requestNotificationPermission()
 
         val app = application as App
 
@@ -38,6 +38,7 @@ class Activity : ComponentActivity() {
                 database = app.db
                 this.platform = platform
                 userAgent = app.userAgent
+                sync = app.sync
             }
         )
     }

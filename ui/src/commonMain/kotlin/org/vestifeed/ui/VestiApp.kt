@@ -117,9 +117,14 @@ fun VestiApp(
      * Wayland session's fractional scale; see [VestiTheme].
      */
     density: Density? = null,
+    /** Shared with a host background worker when the host has one. */
+    sync: org.vestifeed.sync.Sync? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val state = remember { AppState(platform, database, scope, userAgent) }
+    val state = remember {
+        if (sync != null) AppState(platform, database, scope, userAgent, sync)
+        else AppState(platform, database, scope, userAgent)
+    }
 
     VestiImageLoader(userAgent)
     LaunchedEffect(Unit) { state.connect() }

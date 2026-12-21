@@ -93,18 +93,29 @@ fun EntryScreen(state: AppState, entryId: String) {
 
     suspend fun reload() {
         val loadedEntry = state.withDb { state.db.entry.selectById(entryId) }
-        entry = loadedEntry
+        val displayedEntry = if (loadedEntry != null && !loadedEntry.extRead) {
+            // Search results and podcast rows open the reader directly instead
+            // of going through the entries list, so mark the entry read here
+            // as well.
+            state.withDb { state.db.entry.updateReadAndReadSynced(entryId, true, false) }
+            state.refreshUnreadCount()
+            state.sync.pushInBackground()
+            loadedEntry.copy(extRead = true)
+        } else {
+            loadedEntry
+        }
+        entry = displayedEntry
         // Publish what the app bar needs to render and perform this entry's
         // actions.
-        state.entryTitle = loadedEntry?.title.orEmpty()
-        state.entryBookmarked = loadedEntry?.extBookmarked ?: false
-        state.entryRead = loadedEntry?.extRead ?: false
+        state.entryTitle = displayedEntry?.title.orEmpty()
+        state.entryBookmarked = displayedEntry?.extBookmarked ?: false
+        state.entryRead = displayedEntry?.extRead ?: false
         val links = state.withDb { state.db.link.selectByEntryId(entryId) }
         state.entryHref = links.firstOrNull {
             it.rel == AtomLinkRel.Alternate && it.type?.startsWith("text/html") == true
         }?.href ?: links.firstOrNull { it.rel == AtomLinkRel.Alternate }?.href
         state.entryFeedTitle = state.withDb {
-            loadedEntry?.let { state.db.feed.selectById(it.feedId)?.title }
+            displayedEntry?.let { state.db.feed.selectById(it.feedId)?.title }
         } ?: ""
         loaded = true
     }
@@ -165,6 +176,10 @@ fun EntryScreen(state: AppState, entryId: String) {
         } else {
             parseEntryBlocks(body, state.entryHref)
         }
+    }
+    LaunchedEffect(blocks) {
+        textLayouts.clear()
+        textTops.clear()
     }
 
     // Find matches live inside prose (paragraphs and headings); images are skipped.

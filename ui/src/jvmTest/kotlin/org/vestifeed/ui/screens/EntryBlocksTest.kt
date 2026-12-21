@@ -224,6 +224,31 @@ class EntryBlocksTest {
     }
 
     @Test
+    fun repeatedSingleCharacterAnchorMapsToTheActualOccurrence() {
+        val html = "<p>a <a href=\"https://x\">a</a></p>"
+
+        assertEquals(
+            listOf(
+                EntryBlock.Paragraph(
+                    text = "a a",
+                    links = listOf(LinkSpan(start = 2, end = 3, url = "https://x")),
+                ),
+            ),
+            parseEntryBlocks(html),
+        )
+    }
+
+    @Test
+    fun lazyLoadedImageUsesDataSrcWhenSrcIsAPlaceholder() {
+        val html = "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" data-src=\"https://example.com/real.jpg\">"
+
+        assertEquals(
+            listOf(EntryBlock.Image("https://example.com/real.jpg", null)),
+            parseEntryBlocks(html),
+        )
+    }
+
+    @Test
     fun resolveLink_leavesAbsoluteUrlsAlone() {
         assertEquals("https://x/y", resolveLink("https://x/y", baseUrl = null))
         assertEquals("http://x/y", resolveLink("http://x/y", baseUrl = null))

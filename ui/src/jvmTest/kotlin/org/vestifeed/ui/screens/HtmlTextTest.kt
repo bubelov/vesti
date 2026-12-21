@@ -75,4 +75,11 @@ class HtmlTextTest {
     fun dropsComments() {
         assertEquals("Hello world", stripHtml("<p>Hello <!-- ignore > me --> world</p>"))
     }
+
+    @Test
+    fun inlineTagsDoNotSplitWords() {
+        assertEquals("foobarbaz", stripHtml("<p>foo<em>bar</em>baz</p>"))
+        assertEquals("word, next", stripHtml("<p>word<strong></strong>, next</p>"))
+        assertEquals("foobarbaz", stripHtml("<p>foo<em>bar</em>baz</p>", preserveParagraphs = true))
+    }
 }

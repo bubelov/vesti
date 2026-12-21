@@ -85,7 +85,10 @@ class DesktopVestiPlatform : VestiPlatform {
 
     override suspend fun cacheAudio(url: String, onProgress: (Double?) -> Unit): String? =
         withContext(Dispatchers.IO) {
-            val dir = File(System.getProperty("java.io.tmpdir"), "vesti-audio").apply { mkdirs() }
+            // Per-user cache under the app data directory, not a predictable
+            // shared /tmp directory another local user could pre-populate or
+            // symlink.
+            val dir = File(dataDirectory(), "audio-cache").apply { mkdirs() }
             downloadToFile(url, File(dir, audioFileName(url)), onProgress)
         }
 
@@ -149,9 +152,13 @@ private fun audioFileName(url: String): String {
     val ext = url.substringBefore('?')
         .substringAfterLast('/')
         .substringAfterLast('.', "")
-        .takeIf { it.length in 1..5 }
+        .takeIf { it.length in 1..5 && it.all(Char::isLetterOrDigit) }
         ?: "mp3"
-    return "${url.hashCode().toUInt().toString(16)}.$ext"
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(url.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+        .take(32)
+    return "$digest.$ext"
 }
 
 /**
@@ -177,22 +184,25 @@ private fun downloadToFile(
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Vesti")
         }
-        connection.connect()
-        val total = connection.contentLengthLong.takeIf { it > 0 }
-        connection.inputStream.use { input ->
-            tmp.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                var read = 0L
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    output.write(buffer, 0, n)
-                    read += n
-                    onProgress(total?.let { read.toDouble() / it })
+        try {
+            connection.connect()
+            val total = connection.contentLengthLong.takeIf { it > 0 }
+            connection.inputStream.use { input ->
+                tmp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var read = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        output.write(buffer, 0, n)
+                        read += n
+                        onProgress(total?.let { read.toDouble() / it })
+                    }
                 }
             }
+        } finally {
+            connection.disconnect()
         }
-        connection.disconnect()
         if (file.exists()) file.delete()
         if (!tmp.renameTo(file)) error("Could not move ${tmp.name} into place")
         file.absolutePath

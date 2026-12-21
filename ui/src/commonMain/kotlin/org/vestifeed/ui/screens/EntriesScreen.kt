@@ -80,7 +80,9 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.vestifeed.db.table.ConfTable
@@ -95,6 +97,8 @@ import org.vestifeed.ui.entries.emptyMessage
 import org.vestifeed.ui.entries.entrySubtitle
 import org.vestifeed.ui.entries.isAwaitingSync
 import org.vestifeed.ui.entries.load
+import org.vestifeed.ui.entries.removesOnBookmark
+import org.vestifeed.ui.entries.removesOnRead
 import org.vestifeed.ui.entries.toRow
 import org.vestifeed.ui.icons.MaterialSymbol
 import org.vestifeed.ui.icons.MaterialSymbols
@@ -165,10 +169,12 @@ internal fun EntriesScreen(
     shortcuts: EntryListShortcuts,
 ) {
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf<List<EntryRow>>(emptyList()) }
-    var bookmarked by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
-    var feedCount by remember { mutableStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
+    // Keyed on the list: switching tabs starts from an empty loading state
+    // instead of rendering the previous list's rows while the new query runs.
+    var rows by remember(screen.list) { mutableStateOf<List<EntryRow>>(emptyList()) }
+    var bookmarked by remember(screen.list) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var feedCount by remember(screen.list) { mutableStateOf(0) }
+    var loading by remember(screen.list) { mutableStateOf(true) }
     var refreshKey by remember { mutableStateOf(0) }
     var wasRunning by remember { mutableStateOf(false) }
     // Kept true from the moment a sync ends until the reload it triggers has
@@ -195,8 +201,12 @@ internal fun EntriesScreen(
             state.refreshUnreadCount()
             state.refreshBookmarkedCount()
         } finally {
-            loading = false
-            reloadPending = false
+            // A key change cancels this effect; do not let the cancelled old
+            // load clear the loading state of the replacement effect.
+            if (currentCoroutineContext().isActive) {
+                loading = false
+                reloadPending = false
+            }
         }
     }
 
@@ -309,7 +319,7 @@ internal fun EntriesScreen(
             // Reflect the read state right away, just like the explicit
             // mark-as-read action: opening in the browser keeps this screen
             // visible, so waiting for a sync would leave the row unread.
-            rows = if (screen.list is EntriesList.Unread) {
+            rows = if (screen.list.removesOnRead()) {
                 snapToTopIfRemovingFirstVisibleRow(row)
                 rows.filterNot { it.id == row.id }
             } else {
@@ -337,6 +347,7 @@ internal fun EntriesScreen(
             val leavesList = when (screen.list) {
                 EntriesList.Unread -> next
                 EntriesList.Bookmarked -> !next
+                is EntriesList.BelongToTag -> next
                 else -> false
             }
             if (leavesList) {
@@ -355,7 +366,7 @@ internal fun EntriesScreen(
             // Update the list right away: the unread list drops the entry,
             // the others just dim it. A fast sync can finish between frames, so
             // we cannot rely on the running-state reload to do this.
-            rows = if (screen.list is EntriesList.Unread) {
+            rows = if (screen.list.removesOnRead()) {
                 snapToTopIfRemovingFirstVisibleRow(row)
                 rows.filterNot { it.id == row.id }
             } else {
@@ -470,9 +481,8 @@ internal fun EntriesScreen(
                             )
                             SwipeableEntry(
                                 enabled = swipesEnabled,
-                                markReadRemoves = screen.list is EntriesList.Unread,
-                                bookmarkRemoves = screen.list is EntriesList.Unread ||
-                                    screen.list is EntriesList.Bookmarked,
+                                markReadRemoves = screen.list.removesOnRead(),
+                                bookmarkRemoves = screen.list.removesOnBookmark(),
                                 onMarkRead = { onEntryMarkRead(row) },
                                 onToggleBookmark = { onEntryBookmark(row) },
                                 modifier = Modifier.animateItem(),
@@ -505,9 +515,8 @@ internal fun EntriesScreen(
                             )
                             SwipeableEntry(
                                 enabled = swipesEnabled,
-                                markReadRemoves = screen.list is EntriesList.Unread,
-                                bookmarkRemoves = screen.list is EntriesList.Unread ||
-                                    screen.list is EntriesList.Bookmarked,
+                                markReadRemoves = screen.list.removesOnRead(),
+                                bookmarkRemoves = screen.list.removesOnBookmark(),
                                 onMarkRead = { onEntryMarkRead(row) },
                                 onToggleBookmark = { onEntryBookmark(row) },
                                 modifier = Modifier.animateItem(),

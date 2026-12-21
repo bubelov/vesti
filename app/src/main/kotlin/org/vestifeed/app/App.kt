@@ -57,6 +57,7 @@ class App : Application() {
         OgImageFetcher(db, userAgent, isForeground = { foreground.isForeground })
     }
 
+    @Volatile
     private var ogFetcherStarted = false
 
     override fun onCreate() {
@@ -75,7 +76,13 @@ class App : Application() {
             runCatching { ogFetcher.fetchAndWatch() }
                 .onFailure {
                     // Cancellation is the normal way this loop ends.
-                    if (it !is CancellationException) println("vesti: preview fetcher stopped: $it")
+                    if (it !is CancellationException) {
+                        println("vesti: preview fetcher stopped: $it")
+                        // A startup DB failure should not disable previews for
+                        // the rest of the process; allow the next foreground to
+                        // try again.
+                        ogFetcherStarted = false
+                    }
                 }
         }
     }
