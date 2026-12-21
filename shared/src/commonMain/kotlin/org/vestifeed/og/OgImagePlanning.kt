@@ -51,13 +51,18 @@ object OgImagePlanning {
         conf: ConfTable.Conf,
         candidates: List<EntryTable.OgImageCandidate>,
     ): OgFetchPlan {
-        if (!shouldFetchOgImage(perFeed = null, global = conf.showPreviewImages)) {
-            return OgFetchPlan.GlobalOff
+        // The SQL query has already dropped entries whose feed explicitly
+        // hides previews, but it cannot decide a null per-feed override
+        // against the global toggle. Apply the same three-state resolution
+        // the renderer uses: an explicit per-feed "show" overrides a global
+        // "off", while a null override follows the global setting.
+        val eligible = candidates.filter {
+            shouldFetchOgImage(perFeed = it.extShowPreviewImages, global = conf.showPreviewImages)
         }
-        if (candidates.isEmpty()) {
-            return OgFetchPlan.Empty
+        if (eligible.isEmpty()) {
+            return if (!conf.showPreviewImages) OgFetchPlan.GlobalOff else OgFetchPlan.Empty
         }
-        return OgFetchPlan.Fetch(candidates)
+        return OgFetchPlan.Fetch(eligible)
     }
 
     /**

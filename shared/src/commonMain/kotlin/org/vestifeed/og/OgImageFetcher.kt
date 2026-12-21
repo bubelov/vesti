@@ -84,7 +84,10 @@ class OgImageFetcher(
 
     private suspend fun runOnceBody() {
         val conf = db.conf.select()
-        val candidates = db.entry.selectPendingOgImageEntries(BATCH_SIZE)
+        val candidates = db.entry.selectPendingOgImageEntries(
+            limit = BATCH_SIZE,
+            globalShowPreviewImages = conf.showPreviewImages,
+        )
         when (val plan = OgImagePlanning.planOgImageFetch(conf, candidates)) {
             OgFetchPlan.GlobalOff -> delay(GLOBAL_OFF_INTERVAL)
             OgFetchPlan.Empty -> delay(EMPTY_INTERVAL)
@@ -118,9 +121,20 @@ class OgImageFetcher(
         val html = try {
             val response = httpClient.get(proxiedUrl(htmlLink.href))
             if (!response.status.isSuccess()) {
+                val code = response.status.value
+                if (code == 408 || code == 429 || code in 500..599) {
+                    // A rate limit or a server-side outage is temporary; give
+                    // the entry the bounded retry path instead of losing its
+                    // preview image forever.
+                    return recordTransientFailure(
+                        candidate.id,
+                        "fetching HTML",
+                        IllegalStateException("HTTP $code"),
+                    )
+                }
                 appendLog(
                     candidate.id,
-                    "HTML fetch returned ${response.status.value}, marking as checked",
+                    "HTML fetch returned $code, marking as checked",
                 )
                 db.entry.updateOgImageChecked(true, candidate.id)
                 return false

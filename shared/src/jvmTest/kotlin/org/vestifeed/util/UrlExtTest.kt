@@ -33,6 +33,19 @@ class UrlExtTest {
     }
 
     @Test
+    fun withHttpsScheme_handlesProtocolRelativeInput() {
+        assertEquals("https://example.com/feed.xml", "//example.com/feed.xml".withHttpsScheme())
+    }
+
+    @Test
+    fun toUrlOrNull_rejectsMissingOrHostlessAuthority() {
+        assertEquals(null, "http://".toUrlOrNull())
+        assertEquals(null, "https:///path".toUrlOrNull())
+        assertEquals(null, "http://:8080/path".toUrlOrNull())
+        assertEquals("example.com", "https://user@example.com/x".toUrlOrNull()?.host)
+    }
+
+    @Test
     fun resolveHttpUrl_resolvesRelativeAndQueryReferences() {
         val base = "https://example.com/blog/2026/post/"
         assertEquals(

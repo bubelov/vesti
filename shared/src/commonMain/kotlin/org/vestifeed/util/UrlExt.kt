@@ -10,8 +10,11 @@ fun String.toUrl(): Url = toUrlOrNull() ?: throw IllegalArgumentException("Not a
  * `bubelov.com` becomes `https://bubelov.com`. Already-schemed strings (the
  * common case of a pasted feed URL) are returned unchanged.
  */
-fun String.withHttpsScheme(): String =
-    if (contains("://")) this else "https://$this"
+fun String.withHttpsScheme(): String = when {
+    startsWith("//") -> "https:$this"
+    contains("://") -> this
+    else -> "https://$this"
+}
 
 /**
  * Parses [this] into an absolute HTTP(S) [Url], or null when it is not one.
@@ -27,6 +30,22 @@ fun String.toUrlOrNull(): Url? {
         "http", "https" -> Unit
         else -> return null
     }
+    // Reject an empty or host-less authority up front: the Ktor parser fills
+    // in a default host for a URL like "http://" instead of rejecting it.
+    val authorityStart = schemeEnd + 3
+    val authorityEnd = indexOfAny(charArrayOf('/', '?', '#'), authorityStart)
+        .let { if (it < 0) length else it }
+    val authority = substring(authorityStart, authorityEnd)
+    if (authority.isEmpty()) return null
+    val hostPort = authority.substringAfterLast('@')
+    val host = if (hostPort.startsWith("[")) {
+        val close = hostPort.indexOf(']')
+        if (close <= 1) return null
+        hostPort.substring(1, close)
+    } else {
+        hostPort.substringBefore(':')
+    }
+    if (host.isBlank()) return null
     return runCatching { Url(this) }.getOrNull()
 }
 

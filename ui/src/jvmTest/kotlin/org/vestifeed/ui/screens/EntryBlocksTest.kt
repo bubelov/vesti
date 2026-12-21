@@ -232,6 +232,10 @@ class EntryBlocksTest {
     @Test
     fun resolveLink_upgradesProtocolRelativeUrls() {
         assertEquals("https://cdn/x.jpg", resolveLink("//cdn/x.jpg", baseUrl = null))
+        assertEquals(
+            "http://cdn/x.jpg",
+            resolveLink("//cdn/x.jpg", baseUrl = "http://example.com/post"),
+        )
     }
 
     @Test

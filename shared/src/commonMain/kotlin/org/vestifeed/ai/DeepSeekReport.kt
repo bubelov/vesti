@@ -118,8 +118,12 @@ class DeepSeekReport(
                 markdown.append(piece)
                 onPartial(markdown.toString())
             }
-            // The citations arrive once, in the last chunk of the answer.
-            sources(delta).takeIf { it.isNotEmpty() }?.let { sources = it }
+            // Citations can arrive with the answer chunks or together in the
+            // last chunk; accumulate and deduplicate either way.
+            val chunkSources = sources(delta)
+            if (chunkSources.isNotEmpty()) {
+                sources = (sources + chunkSources).distinctBy { it.url }
+            }
         }
 
         // Without the sentinel the answer was cut off mid-sentence — a dropped

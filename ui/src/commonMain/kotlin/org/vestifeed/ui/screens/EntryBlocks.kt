@@ -161,7 +161,6 @@ internal fun resolveLink(href: String, baseUrl: String?): String? {
     val lower = target.lowercase()
     return when {
         lower.startsWith("http://") || lower.startsWith("https://") -> target
-        target.startsWith("//") -> "https:$target"
         lower.startsWith("mailto:") || lower.startsWith("tel:") -> target
         lower.startsWith("javascript:") || target.startsWith("#") -> null
         else -> resolveHttpUrl(baseUrl, target)

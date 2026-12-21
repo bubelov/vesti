@@ -684,6 +684,13 @@ class EntryTable(private val conn: SQLiteConnection) {
         val id: String,
         val title: String,
         val extOpenGraphImageLog: String,
+        /**
+         * The feed's per-feed preview override: `true`/`false` wins over the
+         * global setting, `null` follows it. Carried through so the planner
+         * can honour an explicit per-feed "show" even when the global toggle
+         * is off.
+         */
+        val extShowPreviewImages: Boolean? = null,
     )
 
     /**
@@ -707,14 +714,20 @@ class EntryTable(private val conn: SQLiteConnection) {
      * (orphan) is silently dropped — which is the right behaviour, since
      * the OG fetcher can't resolve a `link` row for it either.
      */
-    suspend fun selectPendingOgImageEntries(limit: Long): List<OgImageCandidate> {
+    suspend fun selectPendingOgImageEntries(
+        limit: Long,
+        globalShowPreviewImages: Boolean = true,
+    ): List<OgImageCandidate> {
         conn.prepare(
             """
-            SELECT e.id, e.title, e.ext_og_log
+            SELECT e.id, e.title, e.ext_og_log, f.ext_show_preview_images
             FROM entry e
             JOIN feed f ON f.id = e.feed_id
             WHERE e.ext_og_image_checked = 0
-              AND (f.ext_show_preview_images IS NULL OR f.ext_show_preview_images != 0)
+              AND (
+                  f.ext_show_preview_images = 1
+                  OR (f.ext_show_preview_images IS NULL AND ? = 1)
+              )
               AND EXISTS (
                   SELECT 1 FROM link l
                   WHERE l.entry_id = e.id AND l.rel = 'Alternate'
@@ -723,7 +736,8 @@ class EntryTable(private val conn: SQLiteConnection) {
             LIMIT ?
             """
         ).use { stmt ->
-            stmt.bindLong(1, limit)
+            stmt.bindInt(1, if (globalShowPreviewImages) 1 else 0)
+            stmt.bindLong(2, limit)
             return buildList {
                 while (stmt.step()) {
                     add(
@@ -731,6 +745,7 @@ class EntryTable(private val conn: SQLiteConnection) {
                             id = stmt.getText(0),
                             title = stmt.getText(1),
                             extOpenGraphImageLog = stmt.getText(2),
+                            extShowPreviewImages = stmt.getBoolOrNull(3),
                         )
                     )
                 }

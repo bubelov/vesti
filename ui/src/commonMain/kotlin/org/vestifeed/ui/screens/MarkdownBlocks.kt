@@ -107,7 +107,7 @@ private fun markdownToHtml(markdown: String, title: String?): String {
 /** A `<figure>` for a Markdown image, with its alt text as the caption. */
 private fun figureHtml(alt: String, src: String): String {
     val caption = alt.takeIf { it.isNotBlank() }?.let { "<figcaption>${escapeHtml(it)}</figcaption>" }
-    return "<figure><img src=\"${src.replace("\"", "&quot;")}\">${caption.orEmpty()}</figure>"
+    return "<figure><img src=\"${escapeHtml(src)}\">${caption.orEmpty()}</figure>"
 }
 
 /**
@@ -121,6 +121,17 @@ private fun figureHtml(alt: String, src: String): String {
  */
 private fun inlineHtml(text: String): String {
     var html = escapeHtml(text)
+
+    // Code spans have the highest precedence in Markdown: links, images and
+    // emphasis inside backticks are literal text. Stash them before those
+    // constructs are recognised, and restore them only after everything else.
+    val codeSpans = mutableListOf<String>()
+    html = INLINE_CODE.replace(html) { match ->
+        val token = placeholder("code", codeSpans.size)
+        codeSpans += match.groupValues[1]
+        token
+    }
+
     // A picture inside a sentence has nowhere to go in this reader (it renders
     // only standalone pictures), and an anchor to the image file is noise.
     html = INLINE_IMAGE.replace(html, "")
@@ -135,7 +146,8 @@ private fun inlineHtml(text: String): String {
         token
     }
     html = inlineFormatting(html)
-    return restorePlaceholders(html, "link", links)
+    html = restorePlaceholders(html, "link", links)
+    return restorePlaceholders(html, "code", codeSpans)
 }
 
 /** Strips emphasis/code/strike markers while keeping code spans verbatim. */
@@ -184,7 +196,7 @@ private fun escapeHtml(text: String): String = text
     .replace("\"", "&quot;")
 
 /** `## A heading`, with the optional closing hashes Markdown allows. */
-private val HEADING = Regex("""^(#{1,6})\s+(.+?)\s*#*$""")
+private val HEADING = Regex("""^(#{1,6})\s+(.+?)(?:\s+#+)?\s*$""")
 
 /** An image alone on its line, which is the only form rendered as a picture. */
 private val STANDALONE_IMAGE = Regex("""^\s*!\[([^\]]*)\]\(\s*([^)\s]+)[^)]*\)\s*$""")

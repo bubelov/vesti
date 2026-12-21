@@ -38,4 +38,36 @@ class MarkdownBlocksTest {
         )
         assertEquals("See the post and a*b*c.", block.text)
     }
+
+    @Test
+    fun markdownInsideACodeSpanStaysLiteral() {
+        val block = paragraph("Use `[the post](https://example.com/x)` literally.")
+
+        assertEquals(emptyList(), block.links)
+        assertEquals("Use [the post](https://example.com/x) literally.", block.text)
+    }
+
+    @Test
+    fun headingKeepsAMeaningfulTrailingHash() {
+        assertEquals(
+            listOf(EntryBlock.Heading(2, "C#")),
+            parseMarkdownBlocks("## C#", baseUrl = null, title = null),
+        )
+        assertEquals(
+            listOf(EntryBlock.Heading(2, "Title")),
+            parseMarkdownBlocks("## Title ##", baseUrl = null, title = null),
+        )
+    }
+
+    @Test
+    fun standaloneImageUrlIsEscapedButPreserved() {
+        assertEquals(
+            listOf(EntryBlock.Image("https://example.com/a?x=1&y=2", "chart")),
+            parseMarkdownBlocks(
+                "![chart](https://example.com/a?x=1&y=2)",
+                baseUrl = null,
+                title = null,
+            ),
+        )
+    }
 }

@@ -258,6 +258,42 @@ class OgImagePlanningTest {
     // ---------------------------------------------------------------------
 
     @Test
+    fun selectPendingOgImageEntries_honoursPerFeedShowWhenGlobalOff() = runBlocking {
+        db.conf.update { it.copy(showPreviewImages = false) }
+        val showFeed = insertFeed(extShowPreviewImages = true)
+        val followFeed = insertFeed(extShowPreviewImages = null)
+        val hideFeed = insertFeed(extShowPreviewImages = false)
+
+        val showEntry = insertEntry(feedId = showFeed.id, checked = false)
+        insertEntry(feedId = followFeed.id, checked = false)
+        insertEntry(feedId = hideFeed.id, checked = false)
+
+        val candidates = db.entry.selectPendingOgImageEntries(
+            limit = 50,
+            globalShowPreviewImages = false,
+        )
+
+        assertEquals(listOf(showEntry.id), candidates.map { it.id })
+        assertEquals(true, candidates.single().extShowPreviewImages)
+    }
+
+    @Test
+    fun plan_fetchesExplicitPerFeedShowEvenWhenGlobalIsOff() {
+        val conf = ConfTable.defaultConf().copy(showPreviewImages = false)
+        val explicitShow = EntryTable.OgImageCandidate(
+            id = "e1",
+            title = "Entry",
+            extOpenGraphImageLog = "[]",
+            extShowPreviewImages = true,
+        )
+
+        assertEquals(
+            OgFetchPlan.Fetch(listOf(explicitShow)),
+            OgImagePlanning.planOgImageFetch(conf, listOf(explicitShow)),
+        )
+    }
+
+    @Test
     fun transientFailureCount_countsTransientMessagesOnly() {
         val log = """[
             {"timestamp":"t1","message":"Attempting to fetch OG image for entry e"},

@@ -102,7 +102,11 @@ private fun parseRfc822(raw: String): Instant? {
     val hour = hourRaw.toIntOrNull() ?: return null
     val minute = minuteRaw.toIntOrNull() ?: return null
     val second = secondRaw.toIntOrNull() ?: 0
-    val offset = parseOffset(zoneRaw) ?: UtcOffset.ZERO
+    val offset = if (zoneRaw.isEmpty()) {
+        UtcOffset.ZERO
+    } else {
+        runCatching { parseOffset(zoneRaw) }.getOrNull() ?: return null
+    }
 
     return runCatching {
         LocalDateTime(year, Month(month), day, hour, minute, second).toInstant(offset)
