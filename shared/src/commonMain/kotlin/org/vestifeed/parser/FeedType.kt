@@ -10,7 +10,7 @@ enum class FeedType {
 }
 
 fun feedType(document: Document): FeedType {
-    val documentElement = document.children().first()!!
+    val documentElement = document.children().firstOrNull() ?: return FeedType.UNKNOWN
 
     if (documentElement.tagName() == "feed"
         && documentElement.attr("xmlns") == "http://www.w3.org/2005/Atom"

@@ -9,6 +9,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.vestifeed.http.vestiFetchHttpClient
@@ -37,7 +38,15 @@ class DeepSeekFetch(
      * API explains its own refusals (an unreadable page, an exhausted balance, a
      * key that is no longer valid).
      */
-    suspend fun fetch(url: String, apiKey: String): Result<DeepSeekPage> = runCatching {
+    suspend fun fetch(url: String, apiKey: String): Result<DeepSeekPage> = try {
+        Result.success(fetchOrThrow(url, apiKey))
+    } catch (c: CancellationException) {
+        throw c
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    private suspend fun fetchOrThrow(url: String, apiKey: String): DeepSeekPage {
         val response = client.post(FETCH_ENDPOINT) {
             header(HttpHeaders.Authorization, "Bearer $apiKey")
             contentType(ContentType.Application.Json)
@@ -61,7 +70,7 @@ class DeepSeekFetch(
         // A 200 with nothing extractable is what the API reports for a page it
         // read but could not turn into Markdown; there is nothing to show.
         if (page.markdown.isBlank()) throw DeepSeekException("no readable content")
-        page
+        return page
     }
 }
 

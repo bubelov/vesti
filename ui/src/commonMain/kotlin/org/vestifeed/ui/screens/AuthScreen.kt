@@ -302,59 +302,62 @@ private fun AuthForm(
     }
 
     fun submit() {
+        if (form.busy) return
         when {
             missingUrl || missingToken -> {
                 form.showValidation = true
                 form.serverError = null
             }
-            else -> scope.launch {
+            else -> {
                 form.busy = true
                 form.serverError = null
                 // The reader is acting on the eviction notice; drop it so a
                 // stale reason cannot outlive the next attempt.
                 state.authNotice = null
-                try {
-                    if (miniflux) {
-                        val url = form.url.trim().trimEnd('/')
-                        val token = form.token
-                        // Validate with the entered values before writing them
-                        // to conf. Persisting first would make a rejected
-                        // attempt the stored session the next launch boots
-                        // into.
-                        state.withDb {
-                            validateMinifluxCredentials(
-                                minifluxUrl = url,
-                                minifluxToken = token,
-                                userAgent = state.userAgent,
-                            )
+                scope.launch {
+                    try {
+                        if (miniflux) {
+                            val url = form.url.trim().trimEnd('/')
+                            val token = form.token
+                            // Validate with the entered values before writing them
+                            // to conf. Persisting first would make a rejected
+                            // attempt the stored session the next launch boots
+                            // into.
+                            state.withDb {
+                                validateMinifluxCredentials(
+                                    minifluxUrl = url,
+                                    minifluxToken = token,
+                                    userAgent = state.userAgent,
+                                )
+                            }
+                            state.setConf {
+                                it.copy(
+                                    backend = ConfTable.Backend.Miniflux,
+                                    minifluxUrl = url.ifBlank { null },
+                                    minifluxToken = token.ifBlank { null },
+                                )
+                            }
+                        } else {
+                            state.setConf {
+                                it.copy(
+                                    backend = ConfTable.Backend.Embedded,
+                                    minifluxUrl = null,
+                                    minifluxToken = null,
+                                )
+                            }
                         }
-                        state.setConf {
-                            it.copy(
-                                backend = ConfTable.Backend.Miniflux,
-                                minifluxUrl = url.ifBlank { null },
-                                minifluxToken = token.ifBlank { null },
-                            )
-                        }
-                    } else {
-                        state.setConf {
-                            it.copy(
-                                backend = ConfTable.Backend.Embedded,
-                                minifluxUrl = null,
-                                minifluxToken = null,
-                            )
-                        }
+                        state.navigateRoot(state.defaultTab())
+                        // A successful sign-in clears the invalidation counter so a
+                        // 401 from the attempt just completed cannot evict the
+                        // session it has only now established.
+                        AuthEvents.reset()
+                        // Pull the first batch of entries/feeds.
+                        state.sync.runInBackground(SyncReason.Startup)
+                    } catch (t: Throwable) {
+                        form.serverError = t.message ?: t.toString()
+                    } finally {
+                        form.busy = false
                     }
-                    state.navigateRoot(state.defaultTab())
-                    // A successful sign-in clears the invalidation counter so a
-                    // 401 from the attempt just completed cannot evict the
-                    // session it has only now established.
-                    AuthEvents.reset()
-                    // Pull the first batch of entries/feeds.
-                    state.sync.runInBackground(SyncReason.Startup)
-                } catch (t: Throwable) {
-                    form.serverError = t.message ?: t.toString()
-                } finally {
-                    form.busy = false
                 }
             }
         }

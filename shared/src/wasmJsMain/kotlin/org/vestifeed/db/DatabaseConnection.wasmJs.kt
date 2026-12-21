@@ -10,25 +10,30 @@ internal actual suspend fun openDatabaseConnection(
 ): SQLiteConnection = driver.open(path)
 
 /**
- * How many [withTransaction] calls are currently on the stack. The browser is
- * single-threaded, so a plain counter is enough. The outermost call owns the
- * SQL transaction; a nested call joins it instead of issuing a second `BEGIN`,
- * which SQLite rejects with "cannot start a transaction within a transaction".
+ * How many [withTransaction] calls are currently on the stack per connection.
+ * The browser is single-threaded, so a plain map is enough. The outermost call
+ * on a connection owns its SQL transaction; a nested call joins it instead of
+ * issuing a second `BEGIN`, which SQLite rejects with "cannot start a
+ * transaction within a transaction". Keeping the depth per connection also
+ * stops an async yield that starts a transaction on another connection from
+ * joining the first connection's transaction.
  */
-private var transactionDepth = 0
+private val transactionDepths = mutableMapOf<SQLiteConnection, Int>()
 
 internal actual suspend fun <T> withTransaction(conn: SQLiteConnection, block: suspend () -> T): T {
-    if (transactionDepth > 0) {
-        transactionDepth++
+    val depth = transactionDepths[conn] ?: 0
+    if (depth > 0) {
+        transactionDepths[conn] = depth + 1
         try {
             return block()
         } finally {
-            transactionDepth--
+            val remaining = (transactionDepths[conn] ?: 1) - 1
+            if (remaining > 0) transactionDepths[conn] = remaining else transactionDepths.remove(conn)
         }
     }
 
     conn.execSQL("BEGIN TRANSACTION;")
-    transactionDepth = 1
+    transactionDepths[conn] = 1
     try {
         val result = block()
         conn.execSQL("COMMIT;")
@@ -41,6 +46,6 @@ internal actual suspend fun <T> withTransaction(conn: SQLiteConnection, block: s
         }
         throw e
     } finally {
-        transactionDepth = 0
+        transactionDepths.remove(conn)
     }
 }

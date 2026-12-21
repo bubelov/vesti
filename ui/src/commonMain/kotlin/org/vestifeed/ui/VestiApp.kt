@@ -256,7 +256,7 @@ internal fun EntryShortcutHost(
             .then(
                 if (active) Modifier.focusRequester(focusRequester).focusable() else Modifier,
             )
-            .onPreviewKeyEvent { shortcuts.handle(it) },
+            .onPreviewKeyEvent { if (active) shortcuts.handle(it) else false },
         content = content,
     )
 }

@@ -382,9 +382,14 @@ private fun databaseFile(): File {
  * whether the window was maximized.
  */
 private fun persistGeometry(state: WindowState, restoreSize: DpSize, file: File) {
+    // A maximized window reports the screen's size, which is not the size to
+    // restore when the reader later un-maximizes. While floating, however,
+    // the current state is newer than the debounced restoreSize, which matters
+    // when a resize is followed by closing before the debounce fires.
+    val size = if (state.placement == WindowPlacement.Floating) state.size else restoreSize
     WindowGeometry(
-        width = restoreSize.width.value.roundToInt(),
-        height = restoreSize.height.value.roundToInt(),
+        width = size.width.value.roundToInt(),
+        height = size.height.value.roundToInt(),
         maximized = state.placement == WindowPlacement.Maximized,
     ).save(file)
 }

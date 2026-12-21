@@ -12,6 +12,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -52,7 +54,20 @@ class DeepSeekReport(
         url: String?,
         apiKey: String,
         onPartial: (String) -> Unit = {},
-    ): Result<DeepSeekReportBody> = runCatching {
+    ): Result<DeepSeekReportBody> = try {
+        Result.success(prepareOrThrow(title, url, apiKey, onPartial))
+    } catch (c: CancellationException) {
+        throw c
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    private suspend fun prepareOrThrow(
+        title: String,
+        url: String?,
+        apiKey: String,
+        onPartial: (String) -> Unit,
+    ): DeepSeekReportBody {
         val response = client.post(CHAT_ENDPOINT) {
             header(HttpHeaders.Authorization, "Bearer $apiKey")
             contentType(ContentType.Application.Json)
@@ -95,7 +110,9 @@ class DeepSeekReport(
             // the stream rather than in the status.
             chunk.objectOrNull("error")?.let { throw DeepSeekException(errorMessage(it)) }
 
-            val delta = chunk["choices"]?.jsonArray?.firstOrNull()?.jsonObject
+            val delta = (chunk["choices"] as? kotlinx.serialization.json.JsonArray)
+                ?.firstOrNull()
+                ?.let { it as? JsonObject }
                 ?.objectOrNull("delta") ?: continue
             delta.stringOrNull("content")?.takeIf { it.isNotEmpty() }?.let { piece ->
                 markdown.append(piece)
@@ -112,7 +129,7 @@ class DeepSeekReport(
         val text = markdown.toString().trim()
         // A refused answer streams no text at all and ends with content_filter.
         if (text.isEmpty()) throw DeepSeekException("the model refused to answer")
-        DeepSeekReportBody(markdown = text, sources = sources)
+        return DeepSeekReportBody(markdown = text, sources = sources)
     }
 
     private fun chatRequest(title: String, url: String?): String = buildJsonObject {
@@ -166,9 +183,10 @@ class DeepSeekReport(
      * the reader adds its own source list.
      */
     private fun sources(container: JsonObject?): List<ReportSource> {
-        val annotations = container?.get("annotations")?.jsonArray ?: return emptyList()
+        val annotations = (container?.get("annotations") as? kotlinx.serialization.json.JsonArray)
+            ?: return emptyList()
         return annotations
-            .mapNotNull { it.jsonObject.objectOrNull("url_citation") }
+            .mapNotNull { (it as? JsonObject)?.objectOrNull("url_citation") }
             .mapNotNull { citation ->
                 val raw = citation.stringOrNull("url")?.trim()?.takeIf { it.isNotEmpty() }
                     ?: return@mapNotNull null

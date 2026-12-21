@@ -274,6 +274,40 @@ class EntryTable(private val conn: SQLiteConnection) {
         }
     }
 
+    /** Local read/bookmark state and whether it has been delivered remotely. */
+    data class LocalState(
+        val extRead: Boolean,
+        val extReadSynced: Boolean,
+        val extBookmarked: Boolean,
+        val extBookmarkedSynced: Boolean,
+    )
+
+    /** The local state of every entry in [feedId], keyed by entry id. */
+    suspend fun selectLocalStatesByFeedId(feedId: String): Map<String, LocalState> {
+        conn.prepare(
+            """
+            SELECT id, ext_read, ext_read_synced, ext_bookmarked, ext_bookmarked_synced
+            FROM entry
+            WHERE feed_id = ?;
+            """
+        ).use { stmt ->
+            stmt.bindText(1, feedId)
+            return buildMap {
+                while (stmt.step()) {
+                    put(
+                        stmt.getText(0),
+                        LocalState(
+                            extRead = stmt.getInt(1) == 1,
+                            extReadSynced = stmt.getInt(2) == 1,
+                            extBookmarked = stmt.getInt(3) == 1,
+                            extBookmarkedSynced = stmt.getInt(4) == 1,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
     data class EntriesAdapterRow(
         override val id: String,
         val feedId: String,
@@ -346,12 +380,14 @@ class EntryTable(private val conn: SQLiteConnection) {
     suspend fun selectUnreadByFeedIds(feedIds: List<String>): List<EntriesAdapterRow> {
         if (feedIds.isEmpty()) return emptyList()
 
-        val rows = mutableListOf<EntriesAdapterRow>()
+        data class OrderedRow(val row: EntriesAdapterRow, val rowid: Long)
+
+        val rows = mutableListOf<OrderedRow>()
         feedIds.distinct().chunked(SQL_VARIABLE_CHUNK_SIZE).forEach { chunk ->
             val placeholders = chunk.joinToString(",") { "?" }
             conn.prepare(
                 """
-                SELECT $LIST_COLUMNS
+                SELECT $LIST_COLUMNS, e.rowid
                 $LIST_FROM
                 WHERE e.feed_id IN ($placeholders)
                   AND e.ext_read = 0 AND e.ext_bookmarked = 0
@@ -362,14 +398,19 @@ class EntryTable(private val conn: SQLiteConnection) {
                     stmt.bindText(index + 1, feedId)
                 }
                 while (stmt.step()) {
-                    rows += statementToEntriesAdapterRow(stmt)
+                    rows += OrderedRow(statementToEntriesAdapterRow(stmt), stmt.getLong(12))
                 }
             }
         }
 
         // Each chunk is ordered internally; merge the chunks back into one
-        // published-descending list.
-        return rows.sortedByDescending { it.published }
+        // published-descending list, keeping the rowid tiebreaker global.
+        return rows
+            .sortedWith(
+                compareByDescending<OrderedRow> { it.row.published }
+                    .thenByDescending { it.rowid },
+            )
+            .map { it.row }
     }
 
     suspend fun selectUnread(): List<EntriesAdapterRow> {

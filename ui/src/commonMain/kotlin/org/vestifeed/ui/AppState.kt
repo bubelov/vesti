@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -164,6 +165,15 @@ class AppState(
      */
     private val fullTextFetch by lazy { DeepSeekFetch(userAgent) }
 
+    /**
+     * Invalidates the coroutine working on the previously open entry. Fetching
+     * and report jobs cannot write their result into the state once the reader
+     * has moved to another entry or asked for the other kind of body.
+     */
+    private var entryRequestToken = 0L
+    private var fullTextJob: Job? = null
+    private var reportJob: Job? = null
+
     /** The Markdown of the open entry's full text, or null for the feed's own. */
     var entryFullText by mutableStateOf<String?>(null)
         private set
@@ -193,13 +203,20 @@ class AppState(
         if (entryFullTextLoading) return
 
         // One body at a time: asking for the full text drops a report.
+        reportJob?.cancel()
+        reportJob = null
+        entryReportLoading = false
         entryReport = null
         entryReportError = null
+        fullTextJob?.cancel()
         entryFullText = null
         entryFullTextError = null
         entryFullTextLoading = true
-        scope.launch {
+        val token = ++entryRequestToken
+        fullTextJob = scope.launch {
             val result = fullTextFetch.fetch(href, apiKey)
+            if (token != entryRequestToken) return@launch
+            fullTextJob = null
             entryFullTextLoading = false
             result
                 .onSuccess { entryFullText = it.markdown }
@@ -214,6 +231,11 @@ class AppState(
 
     /** Drops the fetched body, the report and their errors when another entry opens. */
     fun clearEntryOverrides() {
+        entryRequestToken++
+        fullTextJob?.cancel()
+        fullTextJob = null
+        reportJob?.cancel()
+        reportJob = null
         entryFullText = null
         entryFullTextError = null
         entryFullTextLoading = false
@@ -251,22 +273,28 @@ class AppState(
         val apiKey = conf.deepSeekApiKey?.takeIf { it.isNotBlank() } ?: return
         if (entryReportLoading) return
 
+        fullTextJob?.cancel()
+        fullTextJob = null
+        entryFullTextLoading = false
         entryFullText = null
         entryFullTextError = null
         entryReport = null
         entryReportError = null
         entryReportLoading = true
-        scope.launch {
+        val token = ++entryRequestToken
+        reportJob = scope.launch {
             // The answer is streamed: the reader fills in as it is written. Each
             // update re-parses the Markdown, so they are throttled to visible
             // chunks rather than every few characters.
             var shown = 0
             val result = reportWriter.prepare(title, entryHref, apiKey) { partial ->
-                if (partial.length - shown >= STREAM_UPDATE_CHARS) {
+                if (token == entryRequestToken && partial.length - shown >= STREAM_UPDATE_CHARS) {
                     shown = partial.length
                     entryReport = partial
                 }
             }
+            if (token != entryRequestToken) return@launch
+            reportJob = null
             entryReportLoading = false
             result
                 .onSuccess { entryReport = withSources(it) }
@@ -357,14 +385,42 @@ class AppState(
         runCatching {
             val result = backend(db, userAgent).addFeed(rawUrl.trim().withHttpsScheme().toUrl(), null)
             db.transaction {
-                db.feed.insertOrReplace(result.feed)
-                db.link.insertForFeed(result.feed.id, result.feedLinks)
-                db.entry.insertOrReplace(result.entries.map { it.first })
+                val existing = db.feed.selectById(result.feed.id)
+                val feed = if (existing == null) {
+                    result.feed
+                } else {
+                    // Re-adding an existing subscription refreshes its server
+                    // metadata but must not reset the reader's per-feed
+                    // display overrides.
+                    result.feed.copy(
+                        title = result.feed.title.ifBlank { existing.title },
+                        extOpenEntriesInBrowser = existing.extOpenEntriesInBrowser,
+                        extShowPreviewImages = existing.extShowPreviewImages,
+                    )
+                }
+                db.feed.insertOrReplace(feed)
+                db.link.insertForFeed(feed.id, result.feedLinks)
+                val localStates = db.entry.selectLocalStatesByFeedId(feed.id)
+                val entries = result.entries.map { (entry, _) ->
+                    val local = localStates[entry.id]
+                    if (local == null) {
+                        entry
+                    } else {
+                        entry.copy(
+                            extRead = local.extRead,
+                            extReadSynced = local.extReadSynced,
+                            extBookmarked = local.extBookmarked,
+                            extBookmarkedSynced = local.extBookmarkedSynced,
+                        )
+                    }
+                }
+                db.entry.insertOrReplace(entries)
                 result.entries.forEach { (entry, entryLinks) ->
-                    db.link.insertForEntry(entry.id, entryLinks)
+                    db.link.reconcileForEntry(entry.id, entryLinks)
                 }
             }
             refreshUnreadCount()
+            refreshHasPodcasts()
             result.feed
         }
     }
@@ -387,6 +443,7 @@ class AppState(
             }
         }
         refreshUnreadCount()
+        refreshBookmarkedCount()
         refreshHasPodcasts()
     }
 
@@ -518,14 +575,16 @@ class AppState(
 
         withDb {
             refreshUnreadCount()
+            refreshBookmarkedCount()
             refreshHasPodcasts()
         }
-        // Keep both counts fresh once a background sync lands, wherever the
+        // Keep all counts fresh once a background sync lands, wherever the
         // user happens to be.
         scope.launch {
             sync.running.collect { running ->
                 if (!running) {
                     refreshUnreadCount()
+                    refreshBookmarkedCount()
                     refreshHasPodcasts()
                     // Sync writes the wall-clock timestamps and the cursor
                     // directly to the database, so pull the row back into the
@@ -632,6 +691,7 @@ class AppState(
 
     fun logout() {
         podcastPlayer.stop()
+        clearEntryOverrides()
         scope.launch {
             withDb {
                 db.conf.delete()

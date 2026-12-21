@@ -24,7 +24,8 @@ fun String.toInstantOrNull(): Instant? {
     runCatching { Instant.parse(raw) }.getOrNull()?.let { return it }
 
     NAIVE_DATE_TIME.matchEntire(raw)?.let { match ->
-        val (year, month, day, hour, minute, second) = match.destructured
+        val (year, month, day, hour, minute, second, fraction) = match.destructured
+        val nanosecond = fraction.take(9).padEnd(9, '0').toIntOrNull() ?: 0
         return runCatching {
             LocalDateTime(
                 year = year.toInt(),
@@ -33,6 +34,7 @@ fun String.toInstantOrNull(): Instant? {
                 hour = hour.toInt(),
                 minute = minute.toInt(),
                 second = second.toInt(),
+                nanosecond = nanosecond,
             ).toInstant(UtcOffset.ZERO)
         }.getOrNull()
     }
@@ -75,11 +77,11 @@ fun Instant.toDbString(): String {
 }
 
 private val NAIVE_DATE_TIME = Regex(
-    """^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?$""",
+    """^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?$""",
 )
 
 private val RFC822 = Regex(
-    """^(?:[A-Za-z]{3},\s*)?(\d{1,2})\s+([A-Za-z]{3})\s+(\d{2,4})\s+(\d{2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|[+-]\d{2}:\d{2}|Z|UT|GMT)?$""",
+    """^(?:[A-Za-z]{3},\s*)?(\d{1,2})\s+([A-Za-z]{3})\s+(\d{2,4})\s+(\d{2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|[+-]\d{2}:\d{2}|Z|UT|UTC|GMT|EST|EDT|CST|CDT|MST|MDT|PST|PDT)?$""",
 )
 
 private val MONTHS = mapOf(
@@ -108,7 +110,21 @@ private fun parseRfc822(raw: String): Instant? {
 
 private fun parseOffset(raw: String): UtcOffset? {
     if (raw.isEmpty()) return null
-    if (raw == "Z" || raw.equals("UT", true) || raw.equals("GMT", true)) return UtcOffset.ZERO
+    if (raw == "Z" || raw.equals("UT", true) || raw.equals("UTC", true) ||
+        raw.equals("GMT", true)
+    ) {
+        return UtcOffset.ZERO
+    }
+    when (raw.uppercase()) {
+        "EST" -> return UtcOffset(-5, 0)
+        "EDT" -> return UtcOffset(-4, 0)
+        "CST" -> return UtcOffset(-6, 0)
+        "CDT" -> return UtcOffset(-5, 0)
+        "MST" -> return UtcOffset(-7, 0)
+        "MDT" -> return UtcOffset(-6, 0)
+        "PST" -> return UtcOffset(-8, 0)
+        "PDT" -> return UtcOffset(-7, 0)
+    }
 
     val negative = raw.startsWith("-")
     val digits = raw.removePrefix("+").removePrefix("-").replace(":", "")

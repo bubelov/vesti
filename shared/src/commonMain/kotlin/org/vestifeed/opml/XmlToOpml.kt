@@ -11,7 +11,8 @@ fun String.toOpml(): OpmlDocument {
 }
 
 private fun Document.toOpml(): OpmlDocument {
-    val opmlElement = children().first()!!
+    val opmlElement = children().firstOrNull()
+        ?: throw Exception("OPML document is empty")
 
     if (!opmlElement.hasAttr("version")) {
         throw Exception("OPML version is missing")

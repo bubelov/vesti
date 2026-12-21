@@ -66,8 +66,11 @@ class DesktopUpdateService(
                 setRequestProperty("User-Agent", userAgent)
                 setRequestProperty("Accept", "application/json")
             }
-            connection.inputStream.use { it.readBytes().decodeToString() }
-                .also { connection.disconnect() }
+            try {
+                connection.inputStream.use { it.readBytes().decodeToString() }
+            } finally {
+                connection.disconnect()
+            }
         }.getOrNull()?.let { parseBuildMetadata(it, APPIMAGE_BETA_ID) }
     }
 
@@ -209,11 +212,11 @@ class DesktopUpdateService(
         ).start()
     }.isSuccess
 
-    private fun readDismissed(): Long = runCatching {
+    private fun readDismissed(): Long? = runCatching {
         val properties = Properties()
         dismissedFile.reader().use { properties.load(it) }
         properties.getProperty(DISMISSED_KEY)?.toLongOrNull()
-    }.getOrNull() ?: 0L
+    }.getOrNull()
 
     companion object {
         /** Where the published metadata lives; one entry per package format. */

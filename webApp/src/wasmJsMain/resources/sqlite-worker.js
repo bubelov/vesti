@@ -136,11 +136,12 @@ const commandMap = {
 
 function handleMessage(e) {
     const requestMsg = e.data;
-    if (!Object.hasOwn(requestMsg, 'data') && requestMsg.data == null) {
-        postMessage({'id': requestMsg.id, 'error': "Invalid request, missing 'data'."});
+    if (!requestMsg || !Object.hasOwn(requestMsg, 'data') || requestMsg.data == null) {
+        postMessage({'id': requestMsg && requestMsg.id, 'error': "Invalid request, missing 'data'."});
         return;
     }
-    if (!Object.hasOwn(requestMsg.data, 'cmd') && requestMsg.data.cmd == null) {
+    if (typeof requestMsg.data !== 'object' ||
+        !Object.hasOwn(requestMsg.data, 'cmd') || requestMsg.data.cmd == null) {
         postMessage({'id': requestMsg.id, 'error': "Invalid request, missing 'cmd'."});
         return;
     }

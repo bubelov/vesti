@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,8 +44,16 @@ private val ContentWidth = 720.dp
 fun TagsScreen(state: AppState) {
     var tags by remember { mutableStateOf<List<TagTable.Tag>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshKey by remember { mutableStateOf(0) }
+    var wasRunning by remember { mutableStateOf(false) }
+    val running by state.sync.running.collectAsState()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(running) {
+        if (wasRunning && !running) refreshKey++
+        wasRunning = running
+    }
+
+    LaunchedEffect(refreshKey) {
         tags = state.withDb { state.db.tag.selectAll() }
         loading = false
     }

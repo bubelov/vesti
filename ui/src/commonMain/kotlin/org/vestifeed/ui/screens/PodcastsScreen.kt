@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +53,16 @@ fun PodcastsScreen(state: AppState) {
     val player = state.podcastPlayer
     var rows by remember { mutableStateOf<List<LinkTable.AudioEnclosureRow>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshKey by remember { mutableStateOf(0) }
+    var wasRunning by remember { mutableStateOf(false) }
+    val running by state.sync.running.collectAsState()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(running) {
+        if (wasRunning && !running) refreshKey++
+        wasRunning = running
+    }
+
+    LaunchedEffect(refreshKey) {
         rows = state.withDb { state.db.link.selectAudioEnclosureRows() }
         loading = false
     }

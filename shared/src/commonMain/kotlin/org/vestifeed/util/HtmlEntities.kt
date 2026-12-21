@@ -61,6 +61,10 @@ private fun decodeNumericEntity(entity: String): String? {
  */
 private fun codePointToString(code: Int): String? {
     if (code < 0 || code > 0x10FFFF) return null
+    // Surrogates are not valid code points and cannot be represented as a
+    // scalar value; leave the reference undecoded rather than emit a lone
+    // surrogate that breaks downstream rendering.
+    if (code in 0xD800..0xDFFF) return null
     if (code <= 0xFFFF) return code.toChar().toString()
 
     val offset = code - 0x10000

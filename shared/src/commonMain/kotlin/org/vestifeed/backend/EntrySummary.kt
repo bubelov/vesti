@@ -43,9 +43,16 @@ private fun String.firstNonTocParagraph(minLength: Int): String {
 }
 
 private val TABLE_OF_CONTENTS_REGEX = Regex(
-    """<(?:div|nav)\b[^>]*?(?:class\s*=\s*"[^"]*table-of-contents[^"]*"|id\s*=\s*"TableOfContents")[^>]*>.*?</(?:div|nav)>""",
+    """<(?:div|nav)\b[^>]*?(?:(?:class\s*=\s*["'][^"']*table-of-contents[^"']*["'])|(?:id\s*=\s*["']TableOfContents["']))[^>]*>.*?</(?:div|nav)>""",
     setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
 )
+
+private val SCRIPT_OR_STYLE_REGEX = Regex(
+    """<(?:script|style)\b[^>]*>.*?</(?:script|style)\s*>""",
+    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+)
+
+private val COMMENT_REGEX = Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL)
 
 private val PARAGRAPH_REGEX = Regex(
     """<p\b[^>]*>(.*?)</p>""",
@@ -54,8 +61,11 @@ private val PARAGRAPH_REGEX = Regex(
 
 private fun String.stripHtml(): String {
     return this
+        .replace(SCRIPT_OR_STYLE_REGEX, " ")
+        .replace(COMMENT_REGEX, " ")
         .replace(TAG_REGEX, " ")
         .decodeHtmlEntities()
+        .replace('\u00A0', ' ')
         .replace(Regex("\\s+"), " ")
         .trim()
 }

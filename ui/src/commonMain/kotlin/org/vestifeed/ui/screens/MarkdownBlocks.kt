@@ -112,26 +112,55 @@ private fun figureHtml(alt: String, src: String): String {
 
 /**
  * [text] as inline HTML: escaped first, then the Markdown constructs the reader
- * can render are turned into their HTML equivalent. Links go last so a URL
- * containing emphasis characters is not mangled on the way in.
+ * can render are turned into their HTML equivalent.
+ *
+ * URLs and code spans are stashed behind placeholders while emphasis markers
+ * are stripped. Otherwise an underscore or asterisk in a URL
+ * (`…/foo__bar__baz`) or a code span (`a*b*c`) would be matched by the
+ * emphasis regexes and silently removed from it.
  */
 private fun inlineHtml(text: String): String {
     var html = escapeHtml(text)
     // A picture inside a sentence has nowhere to go in this reader (it renders
     // only standalone pictures), and an anchor to the image file is noise.
     html = INLINE_IMAGE.replace(html, "")
+
+    val links = mutableListOf<String>()
     html = INLINE_LINK.replace(html) { match ->
         // The href was escaped with the rest of the line; the parser hands it
         // back verbatim, so the reference has to become a plain ampersand again.
         val href = match.groupValues[2].replace("&amp;", "&")
-        "<a href=\"$href\">${match.groupValues[1]}</a>"
+        val token = placeholder(links.size)
+        links += "<a href=\"$href\">${inlineFormatting(match.groupValues[1])}</a>"
+        token
     }
-    html = INLINE_CODE.replace(html) { it.groupValues[1] }
-    html = STRONG.replace(html) { it.groupValues[1] }
-    html = STRONG_UNDERSCORE.replace(html) { it.groupValues[1] }
-    html = EMPHASIS.replace(html) { it.groupValues[1] }
-    return STRIKE.replace(html) { it.groupValues[1] }
+    html = inlineFormatting(html)
+    links.forEachIndexed { index, link ->
+        html = html.replace(placeholder(index), link)
+    }
+    return html
 }
+
+/** Strips emphasis/code/strike markers while keeping code spans verbatim. */
+private fun inlineFormatting(html: String): String {
+    val codeSpans = mutableListOf<String>()
+    var out = INLINE_CODE.replace(html) { match ->
+        val token = placeholder(codeSpans.size)
+        codeSpans += match.groupValues[1]
+        token
+    }
+    out = STRONG.replace(out) { it.groupValues[1] }
+    out = STRONG_UNDERSCORE.replace(out) { it.groupValues[1] }
+    out = EMPHASIS.replace(out) { it.groupValues[1] }
+    out = STRIKE.replace(out) { it.groupValues[1] }
+    codeSpans.forEachIndexed { index, code ->
+        out = out.replace(placeholder(index), code)
+    }
+    return out
+}
+
+/** A marker that no Markdown emphasis regex can match, using private-use chars. */
+private fun placeholder(index: Int): String = "\uE000$index\uE001"
 
 /** Escapes the characters that would otherwise be read as markup. */
 private fun escapeHtml(text: String): String = text

@@ -13,6 +13,7 @@ import org.vestifeed.db.table.EntryTable
 import org.vestifeed.db.table.FeedTable
 import org.vestifeed.db.table.LinkTable
 import org.vestifeed.parser.AtomEntry
+import org.vestifeed.parser.AtomEntryContentType
 import org.vestifeed.parser.AtomFeed
 import org.vestifeed.parser.AtomLink
 import org.vestifeed.parser.AtomLinkRel
@@ -24,6 +25,7 @@ import org.vestifeed.parser.RssItemGuid
 import org.vestifeed.parser.feed
 import org.vestifeed.platform.proxiedUrl
 import org.vestifeed.util.toInstant
+import org.vestifeed.util.toInstantOrNull
 import org.vestifeed.util.toUrlOrNull
 
 typealias ParsedFeed = Feed
@@ -208,17 +210,18 @@ internal fun AtomLink.toLink(
 }
 
 internal fun AtomEntry.toEntry(feedId: String): Pair<EntryTable.Entry, List<LinkTable.Link>> {
+    val now = Clock.System.now()
     return Pair(
         EntryTable.Entry(
-            contentType = content.type.toString(),
+            contentType = content.type.asContentType(),
             contentSrc = content.src,
             contentText = content.text,
             summary = summary?.text ?: "",
             id = id,
             feedId = feedId,
             title = title,
-            published = published.toInstant(),
-            updated = updated.toInstant(),
+            published = published.toInstantOrNull() ?: now,
+            updated = updated.toInstantOrNull() ?: published.toInstantOrNull() ?: now,
             authorName = authorName,
             extRead = false,
             extReadSynced = true,
@@ -295,6 +298,7 @@ internal fun RssItem.toEntry(feedId: String): Pair<EntryTable.Entry, List<LinkTa
 
     val rawDescription = description ?: ""
     val summary = rawDescription.toEntrySummary()
+    val published = pubDate ?: Clock.System.now()
 
     return Pair(
         EntryTable.Entry(
@@ -305,8 +309,8 @@ internal fun RssItem.toEntry(feedId: String): Pair<EntryTable.Entry, List<LinkTa
             id = id,
             feedId = feedId,
             title = title ?: "",
-            published = pubDate ?: Clock.System.now(),
-            updated = pubDate ?: Clock.System.now(),
+            published = published,
+            updated = published,
             authorName = author ?: "",
             extRead = false,
             extReadSynced = true,
@@ -319,6 +323,13 @@ internal fun RssItem.toEntry(feedId: String): Pair<EntryTable.Entry, List<LinkTa
             extOpenGraphImageLog = "[]",
         ), links
     )
+}
+
+private fun AtomEntryContentType.asContentType(): String = when (this) {
+    AtomEntryContentType.Text -> "text"
+    AtomEntryContentType.Html -> "html"
+    AtomEntryContentType.Xhtml -> "xhtml"
+    is AtomEntryContentType.Mime -> mime
 }
 
 private fun sha256(string: String): String {

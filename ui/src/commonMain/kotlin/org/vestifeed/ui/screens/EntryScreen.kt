@@ -115,7 +115,11 @@ fun EntryScreen(state: AppState, entryId: String) {
         // Anything fetched or written belongs to the entry that was open, not
         // this one.
         state.clearEntryOverrides()
+        state.entryTitle = ""
         state.entryFeedTitle = ""
+        state.entryHref = null
+        state.entryBookmarked = false
+        state.entryRead = false
         reload()
     }
 

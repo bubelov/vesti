@@ -154,13 +154,23 @@ private fun call(path: String, method: String, vararg arguments: String): String
  * which case there is nothing predictable to look for.
  */
 private fun defaultBrowserWindowName(): String? {
-    val desktopFile = runCommand("xdg-settings", "get", "default-web-browser")
-        ?: runCommand("gio", "mime", "x-scheme-handler/https")
-    return desktopFile
+    val xdg = runCommand("xdg-settings", "get", "default-web-browser")
         ?.lineSequence()
         ?.firstOrNull()
         ?.trim()
+        ?.takeIf { it.endsWith(".desktop") }
         ?.removeSuffix(".desktop")
+        ?.takeIf { it.isNotEmpty() }
+    if (xdg != null) return xdg
+
+    // `gio mime` prints a sentence on the first line ("Default application
+    // for '…': firefox.desktop") followed by lists, so the desktop file name
+    // has to be picked out rather than taken from the start of the output.
+    val gio = runCommand("gio", "mime", "x-scheme-handler/https") ?: return null
+    return Regex("""([A-Za-z0-9_.-]+)\.desktop\b""")
+        .find(gio)
+        ?.groupValues
+        ?.get(1)
         ?.takeIf { it.isNotEmpty() }
 }
 

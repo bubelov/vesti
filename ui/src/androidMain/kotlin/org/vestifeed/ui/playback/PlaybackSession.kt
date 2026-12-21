@@ -32,13 +32,23 @@ internal object PlaybackSession {
     /** The connection being opened, if the service is not attached yet. */
     private var connecting: ListenableFuture<MediaController>? = null
 
+    /**
+     * Bumped by every play/stop command. A connection that finishes after a
+     * later stop must not start the superseded track.
+     */
+    private var playToken = 0L
+
     /** Plays [uri], replacing whatever was playing. */
     fun play(context: Context, uri: Uri, title: String, subtitle: String) = onMain {
-        withController(context.applicationContext) { it.start(uri, title, subtitle) }
+        val token = ++playToken
+        withController(context.applicationContext) { controller ->
+            if (token == playToken) controller.start(uri, title, subtitle)
+        }
     }
 
     /** Stops playback and drops the item, so the service can leave foreground. */
     fun stop() = onMain {
+        playToken++
         val player = controller?.takeIf { it.isConnected } ?: return@onMain
         player.stop()
         player.clearMediaItems()

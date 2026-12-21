@@ -53,6 +53,8 @@ class PodcastPlayer(private val state: AppState) {
         get() = playingLinkId != null && durationMs > 0L
 
     private var pollJob: Job? = null
+    private var prepareJob: Job? = null
+    private var prepareToken = 0L
 
     /**
      * Starts or stops [row]. Tapping the playing episode stops it; tapping
@@ -68,23 +70,26 @@ class PodcastPlayer(private val state: AppState) {
         if (preparingLinkId != null) return
 
         if (!state.conf.useBuiltInAudioPlayer) {
+            if (playingLinkId != null) stop()
             // Hand the enclosure to the host's external player. On desktop that
             // is the system's default media player, so download it first; on
             // Android and the browser it is the browser, opened synchronously so
             // the browser still counts it as a user gesture.
             if (state.platform.supportsExternalAudioPlayer) {
+                val token = ++prepareToken
                 preparingLinkId = row.linkId
                 downloadProgress = row.extEnclosureDownloadProgress
-                state.scope.launch {
+                prepareJob = state.scope.launch {
                     try {
                         state.platform.openAudioExternally(
                             url = proxiedUrl(row.href),
                             useBuiltInBrowser = state.conf.useBuiltInBrowser,
                         ) { downloadProgress = it }
                     } finally {
-                        if (preparingLinkId == row.linkId) {
+                        if (token == prepareToken) {
                             preparingLinkId = null
                             downloadProgress = null
+                            prepareJob = null
                         }
                     }
                 }
@@ -94,15 +99,17 @@ class PodcastPlayer(private val state: AppState) {
             return
         }
 
+        val token = ++prepareToken
         preparingLinkId = row.linkId
         downloadProgress = row.extEnclosureDownloadProgress
-        state.scope.launch {
+        prepareJob = state.scope.launch {
             try {
                 val uri = state.platform.cacheAudio(proxiedUrl(row.href)) {
                     downloadProgress = it
                 }
-                if (uri != null) {
+                if (uri != null && token == prepareToken) {
                     state.withDb { state.db.link.updateEnclosureProgress(row.linkId, null, uri) }
+                    if (token != prepareToken) return@launch
                     state.platform.playAudio(uri, row.entryTitle, row.feedTitle)
                     playingLinkId = row.linkId
                     playingTitle = row.entryTitle
@@ -111,9 +118,10 @@ class PodcastPlayer(private val state: AppState) {
                     startPolling(row.linkId)
                 }
             } finally {
-                if (preparingLinkId == row.linkId) {
+                if (token == prepareToken) {
                     preparingLinkId = null
                     downloadProgress = null
+                    prepareJob = null
                 }
             }
         }
@@ -121,6 +129,11 @@ class PodcastPlayer(private val state: AppState) {
 
     /** Stops in-app playback and clears the now-playing state. */
     fun stop() {
+        prepareToken++
+        prepareJob?.cancel()
+        prepareJob = null
+        preparingLinkId = null
+        downloadProgress = null
         pollJob?.cancel()
         pollJob = null
         clearPlayback()

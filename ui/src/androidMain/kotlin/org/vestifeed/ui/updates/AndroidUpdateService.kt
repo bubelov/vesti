@@ -59,13 +59,16 @@ class AndroidUpdateService(
                 setRequestProperty("User-Agent", userAgent)
                 setRequestProperty("Accept", "application/json")
             }
-            connection.inputStream.use { it.readBytes().decodeToString() }
-                .also { connection.disconnect() }
+            try {
+                connection.inputStream.use { it.readBytes().decodeToString() }
+            } finally {
+                connection.disconnect()
+            }
         }.getOrNull()?.let(::parseUpdateManifest)
     }
 
     override fun isDismissed(buildTime: Long): Boolean =
-        prefs.getLong(KEY_DISMISSED, 0L) == buildTime
+        prefs.contains(KEY_DISMISSED) && prefs.getLong(KEY_DISMISSED, 0L) == buildTime
 
     override fun dismiss(buildTime: Long) {
         prefs.edit().putLong(KEY_DISMISSED, buildTime).apply()

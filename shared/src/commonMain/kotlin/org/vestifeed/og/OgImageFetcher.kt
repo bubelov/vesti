@@ -26,6 +26,7 @@ import org.vestifeed.http.vestiFetchHttpClient
 import org.vestifeed.json.parseJson
 import org.vestifeed.parser.AtomLinkRel
 import org.vestifeed.platform.proxiedUrl
+import org.vestifeed.util.resolveHttpUrl
 
 /**
  * Resolves each entry's OpenGraph image: the article page's `og:image`. Only
@@ -131,11 +132,12 @@ class OgImageFetcher(
             return recordTransientFailure(candidate.id, "fetching HTML", t)
         }
 
-        val imageUrl = try {
+        val rawImageUrl = try {
             Ksoup.parse(html)
-                .select("meta[property=\"og:image\"]")
+                .select("meta[property=\"og:image\"], meta[name=\"og:image\"]")
                 .firstOrNull()
                 ?.attr("content")
+                ?.trim()
                 .orEmpty()
         } catch (c: CancellationException) {
             throw c
@@ -146,8 +148,16 @@ class OgImageFetcher(
             return recordTransientFailure(candidate.id, "parsing HTML", t)
         }
 
-        if (imageUrl.isBlank()) {
+        if (rawImageUrl.isBlank()) {
             appendLog(candidate.id, "No og:image meta tag found, marking as checked")
+            db.entry.updateOgImageChecked(true, candidate.id)
+            return false
+        }
+        // Feeds and pages routinely publish a root- or document-relative
+        // og:image; storing it verbatim would hand Coil an unusable URL.
+        val imageUrl = resolveHttpUrl(htmlLink.href, rawImageUrl)
+        if (imageUrl == null) {
+            appendLog(candidate.id, "Unusable og:image URL: $rawImageUrl, marking as checked")
             db.entry.updateOgImageChecked(true, candidate.id)
             return false
         }

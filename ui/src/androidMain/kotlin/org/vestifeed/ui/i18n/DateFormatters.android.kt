@@ -1,7 +1,6 @@
 package org.vestifeed.ui.i18n
 
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -13,7 +12,7 @@ internal actual fun formatLocalizedDate(instant: Instant, language: String?): St
         .withLocale(localeFor(language))
         .format(
             java.time.Instant.ofEpochMilli(instant.toEpochMilliseconds())
-                .atZone(ZoneOffset.UTC)
+                .atZone(ZoneId.systemDefault())
                 .toLocalDate(),
         )
 

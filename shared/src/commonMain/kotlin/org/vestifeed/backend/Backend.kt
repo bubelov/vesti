@@ -50,14 +50,14 @@ suspend fun backend(db: Database, userAgent: String = ""): Backend {
     val conf = db.conf.select()
     return when (conf.backend) {
         ConfTable.Backend.Miniflux -> {
-            if (conf.minifluxUrl == null || conf.minifluxToken == null) {
+            if (conf.minifluxUrl.isNullOrBlank() || conf.minifluxToken.isNullOrBlank()) {
                 Embedded(db, userAgent)
             } else {
                 Miniflux(
                     api = MinifluxHttpApi(
                         client = minifluxHttpClient(token = conf.minifluxToken, userAgent = userAgent),
                         // The API root; every endpoint path below it.
-                        baseUrl = "${conf.minifluxUrl}/v1/".toUrl(),
+                        baseUrl = minifluxApiBaseUrl(conf.minifluxUrl),
                     ),
                     db = db,
                 )
@@ -68,6 +68,9 @@ suspend fun backend(db: Database, userAgent: String = ""): Backend {
         null -> Embedded(db, userAgent)
     }
 }
+
+private fun minifluxApiBaseUrl(serverUrl: String): Url =
+    "${serverUrl.trim().trimEnd('/')}/v1/".toUrl()
 
 /**
  * Checks a Miniflux server URL and token without persisting them.
@@ -84,7 +87,7 @@ suspend fun validateMinifluxCredentials(
 ): List<MinifluxFeed> {
     val client = minifluxHttpClient(token = minifluxToken, userAgent = userAgent)
     return try {
-        MinifluxHttpApi(client, "${minifluxUrl}/v1/".toUrl()).getFeeds()
+        MinifluxHttpApi(client, minifluxApiBaseUrl(minifluxUrl)).getFeeds()
     } finally {
         client.close()
     }

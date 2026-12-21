@@ -31,7 +31,8 @@ import org.vestifeed.json.objectOrNull
 import org.vestifeed.json.parseJson
 import org.vestifeed.json.parseJsonObject
 import org.vestifeed.json.stringOrNull
-import org.vestifeed.util.toInstant
+import org.vestifeed.util.toInstantOrNull
+import kotlin.time.Clock
 
 /**
  * [MinifluxApi] over HTTP, using the shared Ktor client.
@@ -219,10 +220,12 @@ class MinifluxHttpApi(
 
     override suspend fun markEntriesAsRead(entryIds: List<String>, read: Boolean) {
         // https://miniflux.app/docs/api.html#endpoint-update-entries
+        val numericIds = entryIds.mapNotNull { it.toLongOrNull() }
+        if (numericIds.isEmpty()) return
         val args = buildJsonObject {
             put(
                 "entry_ids",
-                buildJsonArray { entryIds.forEach { add(JsonPrimitive(it.toLong())) } },
+                buildJsonArray { numericIds.forEach { add(JsonPrimitive(it)) } },
             )
             put("status", JsonPrimitive(if (read) "read" else "unread"))
         }
@@ -236,13 +239,15 @@ class MinifluxHttpApi(
     }
 
     override suspend fun markEntriesAsBookmarked(entryIds: List<String>, bookmarked: Boolean) {
-        if (entryIds.isEmpty()) return
+        val numericIds = entryIds.filter { it.toLongOrNull() != null }
+        if (numericIds.isEmpty()) return
 
-        if (setEntriesStarred(entryIds, bookmarked)) return
+        if (setEntriesStarred(numericIds, bookmarked)) return
 
         // Legacy path: toggle, but only when the server disagrees with us.
-        entryIds.forEach { entryId ->
-            if (currentStarred(entryId) == bookmarked) return@forEach
+        numericIds.forEach { entryId ->
+            val current = currentStarred(entryId)
+            if (current == null || current == bookmarked) return@forEach
             val res = try {
                 client.put(endpoint("entries", entryId, "bookmark"))
             } catch (e: MinifluxHttpException) {
@@ -264,10 +269,12 @@ class MinifluxHttpApi(
      * request with HTTP 400.
      */
     private suspend fun setEntriesStarred(entryIds: List<String>, starred: Boolean): Boolean {
+        val numericIds = entryIds.mapNotNull { it.toLongOrNull() }
+        if (numericIds.isEmpty()) return true
         val args = buildJsonObject {
             put(
                 "entry_ids",
-                buildJsonArray { entryIds.forEach { add(JsonPrimitive(it.toLong())) } },
+                buildJsonArray { numericIds.forEach { add(JsonPrimitive(it)) } },
             )
             put("starred", JsonPrimitive(starred))
         }
@@ -329,6 +336,8 @@ class MinifluxHttpApi(
         val enclosures = getAsJsonArray("enclosures")
             ?.map { it.asJsonObject.toMinifluxEnclosure() }
             .orEmpty()
+        val now = Clock.System.now()
+        val publishedAt = stringOrNull("published_at")?.toInstantOrNull() ?: now
         return MinifluxEntry(
             id = longOrNull("id") ?: 0L,
             feedId = longOrNull("feed_id") ?: 0L,
@@ -336,8 +345,8 @@ class MinifluxHttpApi(
             title = stringOrNull("title").orEmpty(),
             url = stringOrNull("url").orEmpty(),
             commentsUrl = stringOrNull("comments_url").orEmpty(),
-            publishedAt = stringOrNull("published_at").orEmpty().toInstant(),
-            changedAt = stringOrNull("changed_at").orEmpty().toInstant(),
+            publishedAt = publishedAt,
+            changedAt = stringOrNull("changed_at")?.toInstantOrNull() ?: publishedAt,
             content = stringOrNull("content").orEmpty(),
             author = stringOrNull("author").orEmpty(),
             starred = booleanOrNull("starred") ?: false,

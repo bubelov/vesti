@@ -28,18 +28,18 @@ val JsonElement.isJsonNull: Boolean get() = this is JsonNull
 fun JsonObject.has(name: String): Boolean = containsKey(name)
 
 fun JsonObject.getAsJsonArray(name: String): JsonArray? =
-    this[name]?.takeUnless { it is JsonNull }?.jsonArray
+    this[name] as? JsonArray
 
 fun JsonObject.stringOrNull(name: String): String? =
-    this[name]?.takeUnless { it is JsonNull }?.jsonPrimitive?.content
+    (this[name] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
 
 fun JsonObject.longOrNull(name: String): Long? =
-    this[name]?.takeUnless { it is JsonNull }?.jsonPrimitive?.long
+    (this[name] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content?.toLongOrNull()
 
 fun JsonObject.booleanOrNull(name: String): Boolean? =
-    this[name]?.takeUnless { it is JsonNull }?.jsonPrimitive?.boolean
+    (this[name] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content?.toBooleanStrictOrNull()
 
 fun JsonObject.objectOrNull(name: String): JsonObject? =
-    this[name]?.takeUnless { it is JsonNull }?.jsonObject
+    this[name] as? JsonObject
 
 fun JsonPrimitive(content: String): JsonPrimitive = JsonPrimitive(content)

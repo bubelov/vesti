@@ -1,5 +1,7 @@
 package org.vestifeed.ui.screens
 
+import org.vestifeed.util.decodeHtmlEntities
+
 /**
  * A renderable piece of an entry's HTML body, in document order. The reader
  * renders paragraphs as prose and images as actual pictures (with their
@@ -123,7 +125,10 @@ private fun stripHtmlAndLinks(html: String): Pair<String, List<LinkSpan>> {
     val links = mutableListOf<LinkSpan>()
     var cursor = 0
     for (match in ANCHOR.findAll(html)) {
-        val href = HREF.find(match.groupValues[1])?.groupValues?.get(1)?.trim().orEmpty()
+        val href = HREF.find(match.groupValues[1])?.groupValues?.get(1)
+            ?.trim()
+            ?.decodeHtmlEntities()
+            .orEmpty()
         if (href.isEmpty()) continue
         val anchorText = stripHtml(match.groupValues[2], preserveParagraphs = true).trim()
         if (anchorText.isEmpty()) continue
@@ -159,6 +164,7 @@ internal fun resolveLink(href: String, baseUrl: String?): String? {
         lower.startsWith("mailto:") || lower.startsWith("tel:") -> target
         lower.startsWith("javascript:") || target.startsWith("#") -> null
         target.startsWith("/") -> originOf(baseUrl)?.let { it + target }
+        target.startsWith("?") -> baseWithoutQueryAndFragment(baseUrl)?.let { it + target }
         else -> directoryOf(baseUrl)?.let { it + target }
     }
 }
@@ -166,11 +172,21 @@ internal fun resolveLink(href: String, baseUrl: String?): String? {
 /** `scheme://host[:port]` of [url], or null when it has no scheme. */
 private fun originOf(url: String?): String? {
     if (url.isNullOrBlank()) return null
-    val schemeEnd = url.indexOf("://")
+    val cleaned = url.substringBefore('#').substringBefore('?')
+    val schemeEnd = cleaned.indexOf("://")
     if (schemeEnd < 0) return null
     val hostStart = schemeEnd + 3
-    val pathStart = url.indexOf('/', startIndex = hostStart)
-    return if (pathStart < 0) url else url.substring(0, pathStart)
+    val pathStart = cleaned.indexOf('/', startIndex = hostStart)
+    return if (pathStart < 0) cleaned else cleaned.substring(0, pathStart)
+}
+
+/** [url] without its fragment or query, or null when it has no scheme. */
+private fun baseWithoutQueryAndFragment(url: String?): String? {
+    if (url.isNullOrBlank()) return null
+    val cleaned = url.substringBefore('#').substringBefore('?')
+    val schemeEnd = cleaned.indexOf("://")
+    if (schemeEnd <= 0) return null
+    return cleaned
 }
 
 /** The directory of [url] (everything up to and including its last slash). */
@@ -192,10 +208,12 @@ private fun directoryOf(url: String?): String? {
  * absolute `http(s)` URL is dropped.
  */
 private fun imageSrc(html: String, baseUrl: String?): String? {
-    val src = IMG_SRC.find(html)?.groupValues?.get(1)?.trim().orEmpty()
+    val src = IMG_SRC.find(html)?.groupValues?.get(1)?.trim()?.decodeHtmlEntities().orEmpty()
     if (src.isEmpty()) return null
     val resolved = resolveLink(src, baseUrl) ?: return null
-    return resolved.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    return resolved.takeIf {
+        it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+    }
 }
 
 /**

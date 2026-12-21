@@ -303,7 +303,7 @@ class LinkTable(private val conn: SQLiteConnection) {
             FROM link l
             JOIN entry e ON e.id = l.entry_id
             WHERE e.feed_id = ? AND l.rel = 'Alternate'
-            ORDER BY e.published DESC;
+            ORDER BY e.published DESC, e.rowid DESC;
             """
         ).use { stmt ->
             stmt.bindText(1, feedId)

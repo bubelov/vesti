@@ -86,10 +86,21 @@ data class AtomEntryContent(
 )
 
 sealed class AtomEntryContentType {
-    object Text : AtomEntryContentType()
-    object Html : AtomEntryContentType()
-    object Xhtml : AtomEntryContentType()
-    data class Mime(val mime: String) : AtomEntryContentType()
+    object Text : AtomEntryContentType() {
+        override fun toString(): String = "text"
+    }
+
+    object Html : AtomEntryContentType() {
+        override fun toString(): String = "html"
+    }
+
+    object Xhtml : AtomEntryContentType() {
+        override fun toString(): String = "xhtml"
+    }
+
+    data class Mime(val mime: String) : AtomEntryContentType() {
+        override fun toString(): String = mime
+    }
 }
 
 data class AtomEntrySummary(
@@ -98,7 +109,8 @@ data class AtomEntrySummary(
 )
 
 fun atomFeed(document: Document): Result<AtomFeed> {
-    val documentElement = document.children().first()!!
+    val documentElement = document.children().firstOrNull()
+        ?: return Result.failure(Exception("Atom document is empty"))
 
     // Only the feed's own direct children count: searching descendants would
     // pick up the first entry's title or author as if they were the feed's.
@@ -230,7 +242,7 @@ fun atomEntries(document: Document): Result<List<AtomEntry>> {
             return Result.failure(Exception("atom:entry elements MUST contain exactly one atom:updated element"))
         }
 
-        val updated = elementsWithUpdatedTag.first().text()
+        val rawUpdated = elementsWithUpdatedTag.first().text()
 
         // RFC 4287 §4.2.9: atom:published is optional (at most one) and is the
         // date the entry first appeared, which is what the lists sort by.
@@ -245,10 +257,12 @@ fun atomEntries(document: Document): Result<List<AtomEntry>> {
                 ),
             )
         }
-        val published = publishedElements.firstOrNull()
+        val validPublished = publishedElements.firstOrNull()
             ?.text()
             ?.takeIf { it.isNotBlank() && it.toInstantOrNull() != null }
-            ?: updated
+        val validUpdated = rawUpdated.takeIf { it.isNotBlank() && it.toInstantOrNull() != null }
+        val updated = validUpdated ?: validPublished ?: rawUpdated
+        val published = validPublished ?: updated
 
         // RFC 4287 §4.1.1: an entry inherits its author from atom:source or,
         // failing that, from the feed document itself.

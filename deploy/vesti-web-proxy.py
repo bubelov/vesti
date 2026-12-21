@@ -109,9 +109,9 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         parts = urllib.parse.urlsplit(newurl)
         if parts.scheme not in ("http", "https"):
-            raise urllib.error.HTTPError(newurl, code, "forbidden redirect", headers, fp)
+            raise urllib.error.HTTPError(newurl, 403, "forbidden redirect", headers, fp)
         if not parts.hostname or not is_public_host(parts.hostname):
-            raise urllib.error.HTTPError(newurl, code, "forbidden redirect", headers, fp)
+            raise urllib.error.HTTPError(newurl, 403, "forbidden redirect", headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -196,10 +196,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header(
                     "Content-Type", response.headers.get("Content-Type", "application/octet-stream")
                 )
+                encoding = response.headers.get("Content-Encoding")
+                if encoding:
+                    self.send_header("Content-Encoding", encoding)
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("X-Proxy-Final-Url", response.geturl())
                 self.send_header("Cache-Control", "no-store")
-                self.send_header("Transfer-Encoding", "chunked")
+                if head:
+                    self.send_header("Content-Length", "0")
+                else:
+                    self.send_header("Transfer-Encoding", "chunked")
                 self.end_headers()
                 if head:
                     return

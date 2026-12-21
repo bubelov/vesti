@@ -14,6 +14,7 @@ import org.vestifeed.http.vestiFetchHttpClient
 import org.vestifeed.parser.FeedResult
 import org.vestifeed.parser.feed
 import org.vestifeed.platform.proxiedUrl
+import org.vestifeed.util.resolveHttpUrl
 import org.vestifeed.util.toUrl
 
 open class Embedded(
@@ -35,7 +36,7 @@ open class Embedded(
 
         val contentType = response.contentType()?.toString() ?: ""
 
-        if (contentType.startsWith("text/html")) {
+        if (contentType.lowercase().startsWith("text/html")) {
             val html = runCatching {
                 Ksoup.parse(response.bodyAsText())
             }.getOrElse {
@@ -45,20 +46,16 @@ open class Embedded(
             val feedElements = buildList {
                 addAll(html.select("link[type=\"application/atom+xml\"]"))
                 addAll(html.select("link[type=\"application/rss+xml\"]"))
-            }
+            }.filter { it.attr("href").isNotBlank() }
 
             if (feedElements.isEmpty()) {
                 throw Exception("Cannot find feed links in HTML page (url = $url)")
             }
 
             val href = feedElements.first().attr("href")
-            val absolute = !href.startsWith("/")
-
-            return if (absolute) {
-                addFeed(href.toUrl(), categoryId)
-            } else {
-                addFeed("$url$href".toUrl(), categoryId)
-            }
+            val feedUrl = resolveHttpUrl(url.toString(), href)?.toUrl()
+                ?: throw Exception("Invalid feed link in HTML page (url = $url, href = $href)")
+            return addFeed(feedUrl, categoryId)
         } else {
             val result = runCatching {
                 feed(response.readRawBytes(), contentType)
@@ -113,11 +110,45 @@ open class Embedded(
         for (feed in feeds) {
             val feedEntries = fetcher.fetchEntries(feed)
             db.transaction {
-                db.entry.insertOrReplace(feedEntries.map { it.first })
+                // The feed document never carries read/bookmark state; keep
+                // whatever the reader set locally instead of resetting it to
+                // the fresh entry's defaults.
+                val localStates = db.entry.selectLocalStatesByFeedId(feed.id)
+                val entries = feedEntries.map { (entry, _) ->
+                    val local = localStates[entry.id]
+                    if (local == null) {
+                        entry
+                    } else {
+                        entry.copy(
+                            extRead = local.extRead,
+                            extReadSynced = local.extReadSynced,
+                            extBookmarked = local.extBookmarked,
+                            extBookmarkedSynced = local.extBookmarkedSynced,
+                        )
+                    }
+                }
+                db.entry.insertOrReplace(entries)
                 for (feedEntry in feedEntries) {
                     db.link.reconcileForEntry(feedEntry.first.id, feedEntry.second)
                 }
             }
+        }
+    }
+
+    /**
+     * Every entry's state is local in Embedded mode, so there is no server to
+     * push to; clear the pending flags the entry actions set. Otherwise they
+     * would stay pending forever and, if the reader later switches to a
+     * Miniflux session, the server push would try to send these URL-keyed
+     * entries as numeric Miniflux IDs.
+     */
+    override suspend fun pushPendingChanges() {
+        val reads = db.entry.selectUnsyncedReadStates()
+        val bookmarks = db.entry.selectUnsyncedBookmarkStates()
+        if (reads.isEmpty() && bookmarks.isEmpty()) return
+        db.transaction {
+            reads.forEach { db.entry.markReadSyncedIfUnchanged(it.id, it.value) }
+            bookmarks.forEach { db.entry.markBookmarkedSyncedIfUnchanged(it.id, it.value) }
         }
     }
 

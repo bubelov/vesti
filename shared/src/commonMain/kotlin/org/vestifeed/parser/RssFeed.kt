@@ -1,6 +1,7 @@
 package org.vestifeed.parser
 
 import com.fleeksoft.ksoup.nodes.Document
+import com.fleeksoft.ksoup.nodes.Element
 import kotlin.time.Instant
 import org.vestifeed.util.toInstantOrNull
 
@@ -89,9 +90,11 @@ data class RssItemSource(
 )
 
 fun rssFeed(document: Document): Result<RssFeed> {
-    val rawVersion = document.children().first()!!.attr("version")
+    val root = document.children().firstOrNull()
+        ?: return Result.failure(Exception("RSS document is empty"))
+    val rawVersion = root.attr("version")
 
-    if (rawVersion.isNullOrBlank()) {
+    if (rawVersion.isBlank()) {
         return Result.failure(Exception("RSS version is missing"))
     }
 
@@ -101,15 +104,16 @@ fun rssFeed(document: Document): Result<RssFeed> {
         else -> return Result.failure(Exception("Unsupported RSS version: $rawVersion"))
     }
 
-    val channel = document.children().first()!!.getElementsByTag("channel").first()!!
+    val channel = root.childElements("channel").firstOrNull()
+        ?: return Result.failure(Exception("Missing element: channel"))
 
-    val title = channel.getElementsByTag("title").first()?.text()
+    val title = channel.childElements("title").firstOrNull()?.text()
         ?: return Result.failure(Exception("Channel has no title"))
 
-    val link = channel.getElementsByTag("link").first()?.text()
+    val link = channel.childElements("link").firstOrNull()?.text()
         ?: return Result.failure(Exception("Channel has no link"))
 
-    val description = channel.getElementsByTag("description").first()?.text()
+    val description = channel.childElements("description").firstOrNull()?.text()
         ?: return Result.failure(Exception("Channel has no description"))
 
     return Result.success(
@@ -126,16 +130,18 @@ fun rssFeed(document: Document): Result<RssFeed> {
 }
 
 fun rdfFeed(document: Document): Result<RssFeed> {
-    val channel = document.children().first()!!.getElementsByTag("channel").first()
+    val root = document.children().firstOrNull()
+        ?: return Result.failure(Exception("RDF document is empty"))
+    val channel = root.childElements("channel").firstOrNull()
         ?: return Result.failure(Exception("Missing element: channel"))
 
-    val title = channel.getElementsByTag("title").first()?.text()
+    val title = channel.childElements("title").firstOrNull()?.text()
         ?: return Result.failure(Exception("Channel has no title"))
 
-    val link = channel.getElementsByTag("link").first()?.text()
+    val link = channel.childElements("link").firstOrNull()?.text()
         ?: return Result.failure(Exception("Channel has no link"))
 
-    val description = channel.getElementsByTag("description").first()?.text()
+    val description = channel.childElements("description").firstOrNull()?.text()
         ?: return Result.failure(Exception("Channel has no description"))
 
     return Result.success(
@@ -152,10 +158,12 @@ fun rdfFeed(document: Document): Result<RssFeed> {
 }
 
 fun rssItems(document: Document): Result<List<Result<RssItem>>> {
-    document.children().first()!!.getElementsByTag("channel").first()
+    val root = document.children().firstOrNull()
+        ?: return Result.failure(Exception("RSS document is empty"))
+    root.childElements("channel").firstOrNull()
         ?: return Result.failure(Exception("Missing element: channel"))
 
-    val itemElements = document.children().first()!!.getElementsByTag("item")
+    val itemElements = root.getElementsByTag("item")
 
     val items: List<Result<RssItem>> = itemElements.map { element ->
         val link = element.getElementsByTag("link").first()?.text()
@@ -212,7 +220,9 @@ fun rssItems(document: Document): Result<List<Result<RssItem>>> {
         var guid: RssItemGuid? = null
 
         element.getElementsByTag("guid").first()?.apply {
-            val permalink = attr("isPermaLink") == "true"
+            // RSS 2.0 makes isPermaLink optional with a default of true.
+            val permalinkAttr = attr("isPermaLink").trim()
+            val permalink = permalinkAttr.isEmpty() || permalinkAttr.equals("true", ignoreCase = true)
 
             guid = if (permalink) {
                 RssItemGuid.UrlGuid(text())
@@ -256,3 +266,7 @@ fun rssItems(document: Document): Result<List<Result<RssItem>>> {
 
     return Result.success(items)
 }
+
+/** This element's direct children named [tag], in document order. */
+private fun Element.childElements(tag: String): List<Element> =
+    children().filter { it.tagName() == tag }

@@ -72,8 +72,10 @@ object OgImagePlanning {
     internal fun transientFailureCount(log: String): Int {
         val array = runCatching { parseJson(log).jsonArray }.getOrDefault(JsonArray(emptyList()))
         return array.count { element ->
-            element.jsonObject["message"]?.jsonPrimitive?.contentOrNull
-                ?.contains("Transient failure") == true
+            runCatching {
+                element.jsonObject["message"]?.jsonPrimitive?.contentOrNull
+                    ?.contains("Transient failure") == true
+            }.getOrDefault(false)
         }
     }
 

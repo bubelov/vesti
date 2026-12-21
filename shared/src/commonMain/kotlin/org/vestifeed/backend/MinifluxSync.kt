@@ -38,7 +38,10 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
         val freshFeeds = api.getFeeds()
         val cachedFeeds = db.feed.selectAll()
         val freshFeedIds = freshFeeds.map { it.id }
-        val cachedFeedIds = cachedFeeds.map { it.id.toLong() }
+        // Embedded feeds are keyed by URL, not by a Miniflux numeric id. They
+        // can coexist in the local table after switching backends, so only the
+        // Miniflux rows take part in the server-side reconcile.
+        val cachedFeedIds = cachedFeeds.mapNotNull { it.id.toLongOrNull() }
         val deletedOnServerIds = cachedFeedIds.filterNot { freshFeedIds.contains(it) }
         if (deletedOnServerIds.isNotEmpty()) {
             db.transaction {
@@ -75,8 +78,9 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
                 ),
             )
             val cachedLinks = db.link.selectByFeedId(cachedFeed.id)
-            val linksDeletedOnServer =
-                cachedLinks.filter { c -> freshLinks.none { f -> c.href == f.href && c.type == f.type } }
+            val linksDeletedOnServer = cachedLinks.filter { c ->
+                freshLinks.none { f -> c.href == f.href && c.rel == f.rel }
+            }
             linksDeletedOnServer.forEach { db.link.deleteById(it.id!!) }
             // The upsert refreshes the metadata of the links that already
             // exist and leaves their playback state (`ext_*`) alone, so the

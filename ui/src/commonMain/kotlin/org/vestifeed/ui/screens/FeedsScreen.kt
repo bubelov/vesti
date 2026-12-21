@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,6 +114,13 @@ fun FeedsScreen(state: AppState) {
     var messageIsError by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableStateOf(0) }
+    var wasRunning by remember { mutableStateOf(false) }
+    val running by state.sync.running.collectAsState()
+
+    LaunchedEffect(running) {
+        if (wasRunning && !running) refreshKey++
+        wasRunning = running
+    }
 
     suspend fun reload() {
         // Two queries for the whole screen: the feeds themselves, and one
@@ -193,9 +201,23 @@ fun FeedsScreen(state: AppState) {
                             state.db.transaction {
                                 state.db.feed.insertOrReplace(feed)
                                 state.db.link.insertForFeed(feed.id, result.feedLinks)
-                                state.db.entry.insertOrReplace(result.entries.map { it.first })
+                                val localStates = state.db.entry.selectLocalStatesByFeedId(feed.id)
+                                val entries = result.entries.map { (entry, _) ->
+                                    val local = localStates[entry.id]
+                                    if (local == null) {
+                                        entry
+                                    } else {
+                                        entry.copy(
+                                            extRead = local.extRead,
+                                            extReadSynced = local.extReadSynced,
+                                            extBookmarked = local.extBookmarked,
+                                            extBookmarkedSynced = local.extBookmarkedSynced,
+                                        )
+                                    }
+                                }
+                                state.db.entry.insertOrReplace(entries)
                                 result.entries.forEach { (entry, entryLinks) ->
-                                    state.db.link.insertForEntry(entry.id, entryLinks)
+                                    state.db.link.reconcileForEntry(entry.id, entryLinks)
                                 }
                             }
                         }
@@ -205,6 +227,9 @@ fun FeedsScreen(state: AppState) {
                     }
                 }
                 opmlText = ""
+                state.refreshUnreadCount()
+                state.refreshBookmarkedCount()
+                state.refreshHasPodcasts()
                 message = getString(Res.string.imported_feeds_count, count)
                 messageIsError = false
                 refreshKey++
