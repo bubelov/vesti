@@ -130,22 +130,19 @@ private fun inlineHtml(text: String): String {
         // The href was escaped with the rest of the line; the parser hands it
         // back verbatim, so the reference has to become a plain ampersand again.
         val href = match.groupValues[2].replace("&amp;", "&")
-        val token = placeholder(links.size)
+        val token = placeholder("link", links.size)
         links += "<a href=\"$href\">${inlineFormatting(match.groupValues[1])}</a>"
         token
     }
     html = inlineFormatting(html)
-    links.forEachIndexed { index, link ->
-        html = html.replace(placeholder(index), link)
-    }
-    return html
+    return restorePlaceholders(html, "link", links)
 }
 
 /** Strips emphasis/code/strike markers while keeping code spans verbatim. */
 private fun inlineFormatting(html: String): String {
     val codeSpans = mutableListOf<String>()
     var out = INLINE_CODE.replace(html) { match ->
-        val token = placeholder(codeSpans.size)
+        val token = placeholder("code", codeSpans.size)
         codeSpans += match.groupValues[1]
         token
     }
@@ -153,14 +150,31 @@ private fun inlineFormatting(html: String): String {
     out = STRONG_UNDERSCORE.replace(out) { it.groupValues[1] }
     out = EMPHASIS.replace(out) { it.groupValues[1] }
     out = STRIKE.replace(out) { it.groupValues[1] }
-    codeSpans.forEachIndexed { index, code ->
-        out = out.replace(placeholder(index), code)
-    }
-    return out
+    return restorePlaceholders(out, "code", codeSpans)
 }
 
-/** A marker that no Markdown emphasis regex can match, using private-use chars. */
-private fun placeholder(index: Int): String = "\uE000$index\uE001"
+/**
+ * A marker that no Markdown emphasis regex can match, using private-use chars.
+ * Links and code spans need separate namespaces: both are restored by index,
+ * and a shared namespace would let a code span replace a link with the same
+ * index (or vice versa).
+ */
+private fun placeholder(kind: String, index: Int): String = "\uE000$kind$index\uE001"
+
+/**
+ * Restores placeholders in one pass, so text inserted for one token is never
+ * scanned again for another token.
+ */
+private fun restorePlaceholders(html: String, kind: String, values: List<String>): String {
+    if (values.isEmpty()) return html
+    return Regex("\uE000$kind\\d+\uE001").replace(html) { match ->
+        val index = match.value
+            .removePrefix("\uE000$kind")
+            .removeSuffix("\uE001")
+            .toIntOrNull()
+        index?.let(values::getOrNull) ?: match.value
+    }
+}
 
 /** Escapes the characters that would otherwise be read as markup. */
 private fun escapeHtml(text: String): String = text

@@ -82,6 +82,7 @@ private val NAIVE_DATE_TIME = Regex(
 
 private val RFC822 = Regex(
     """^(?:[A-Za-z]{3},\s*)?(\d{1,2})\s+([A-Za-z]{3})\s+(\d{2,4})\s+(\d{2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|[+-]\d{2}:\d{2}|Z|UT|UTC|GMT|EST|EDT|CST|CDT|MST|MDT|PST|PDT)?$""",
+    RegexOption.IGNORE_CASE,
 )
 
 private val MONTHS = mapOf(
@@ -110,7 +111,7 @@ private fun parseRfc822(raw: String): Instant? {
 
 private fun parseOffset(raw: String): UtcOffset? {
     if (raw.isEmpty()) return null
-    if (raw == "Z" || raw.equals("UT", true) || raw.equals("UTC", true) ||
+    if (raw.equals("Z", true) || raw.equals("UT", true) || raw.equals("UTC", true) ||
         raw.equals("GMT", true)
     ) {
         return UtcOffset.ZERO

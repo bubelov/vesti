@@ -1,6 +1,7 @@
 package org.vestifeed.ui.screens
 
 import org.vestifeed.util.decodeHtmlEntities
+import org.vestifeed.util.resolveHttpUrl
 
 /**
  * A renderable piece of an entry's HTML body, in document order. The reader
@@ -163,42 +164,7 @@ internal fun resolveLink(href: String, baseUrl: String?): String? {
         target.startsWith("//") -> "https:$target"
         lower.startsWith("mailto:") || lower.startsWith("tel:") -> target
         lower.startsWith("javascript:") || target.startsWith("#") -> null
-        target.startsWith("/") -> originOf(baseUrl)?.let { it + target }
-        target.startsWith("?") -> baseWithoutQueryAndFragment(baseUrl)?.let { it + target }
-        else -> directoryOf(baseUrl)?.let { it + target }
-    }
-}
-
-/** `scheme://host[:port]` of [url], or null when it has no scheme. */
-private fun originOf(url: String?): String? {
-    if (url.isNullOrBlank()) return null
-    val cleaned = url.substringBefore('#').substringBefore('?')
-    val schemeEnd = cleaned.indexOf("://")
-    if (schemeEnd < 0) return null
-    val hostStart = schemeEnd + 3
-    val pathStart = cleaned.indexOf('/', startIndex = hostStart)
-    return if (pathStart < 0) cleaned else cleaned.substring(0, pathStart)
-}
-
-/** [url] without its fragment or query, or null when it has no scheme. */
-private fun baseWithoutQueryAndFragment(url: String?): String? {
-    if (url.isNullOrBlank()) return null
-    val cleaned = url.substringBefore('#').substringBefore('?')
-    val schemeEnd = cleaned.indexOf("://")
-    if (schemeEnd <= 0) return null
-    return cleaned
-}
-
-/** The directory of [url] (everything up to and including its last slash). */
-private fun directoryOf(url: String?): String? {
-    if (url.isNullOrBlank()) return null
-    val withoutQuery = url.substringBefore('#').substringBefore('?')
-    val slash = withoutQuery.lastIndexOf('/')
-    val schemeEnd = withoutQuery.indexOf("://")
-    return if (slash <= schemeEnd + 2) {
-        originOf(withoutQuery)?.plus("/")
-    } else {
-        withoutQuery.substring(0, slash + 1)
+        else -> resolveHttpUrl(baseUrl, target)
     }
 }
 

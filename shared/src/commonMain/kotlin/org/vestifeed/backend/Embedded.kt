@@ -52,9 +52,9 @@ open class Embedded(
                 throw Exception("Cannot find feed links in HTML page (url = $url)")
             }
 
-            val href = feedElements.first().attr("href")
-            val feedUrl = resolveHttpUrl(url.toString(), href)?.toUrl()
-                ?: throw Exception("Invalid feed link in HTML page (url = $url, href = $href)")
+            val feedUrl = feedElements.firstNotNullOfOrNull { element ->
+                resolveHttpUrl(url.toString(), element.attr("href"))?.toUrl()
+            } ?: throw Exception("Invalid feed link in HTML page (url = $url)")
             return addFeed(feedUrl, categoryId)
         } else {
             val result = runCatching {

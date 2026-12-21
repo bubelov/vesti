@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -353,6 +354,8 @@ private fun AuthForm(
                         AuthEvents.reset()
                         // Pull the first batch of entries/feeds.
                         state.sync.runInBackground(SyncReason.Startup)
+                    } catch (c: CancellationException) {
+                        throw c
                     } catch (t: Throwable) {
                         form.serverError = t.message ?: t.toString()
                     } finally {

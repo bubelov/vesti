@@ -31,4 +31,49 @@ class UrlExtTest {
         assertEquals("https", url.protocol.name)
         assertEquals("bubelov.com", url.host)
     }
+
+    @Test
+    fun resolveHttpUrl_resolvesRelativeAndQueryReferences() {
+        val base = "https://example.com/blog/2026/post/"
+        assertEquals(
+            "https://example.com/blog/2026/post/img/x.jpg",
+            resolveHttpUrl(base, "img/x.jpg"),
+        )
+        assertEquals(
+            "https://example.com/blog/2026/img/x.jpg",
+            resolveHttpUrl(base, "../img/x.jpg"),
+        )
+        assertEquals("https://example.com/img/x.jpg", resolveHttpUrl(base, "/img/x.jpg"))
+        assertEquals(
+            "https://example.com/blog/2026/post/?page=2",
+            resolveHttpUrl(base, "?page=2"),
+        )
+        assertEquals(
+            "https://example.com/blog/2026/post/?url=https://other.test/a",
+            resolveHttpUrl(base, "?url=https://other.test/a"),
+        )
+        assertEquals("https://cdn.example.com/x.jpg", resolveHttpUrl(base, "//cdn.example.com/x.jpg"))
+    }
+
+    @Test
+    fun resolveHttpUrl_normalizesDotSegmentsAndKeepsFragments() {
+        val base = "https://example.com/a/b/page.html"
+        assertEquals("https://example.com/a/b/", resolveHttpUrl(base, "."))
+        assertEquals("https://example.com/a/", resolveHttpUrl(base, ".."))
+        assertEquals("https://example.com/a/b/", resolveHttpUrl(base, "../b/"))
+        assertEquals(
+            "https://example.com/a/b/next.html#section",
+            resolveHttpUrl(base, "next.html#section"),
+        )
+    }
+
+    @Test
+    fun resolveHttpUrl_rejectsBareFragmentsOtherSchemesAndMissingBase() {
+        val base = "https://example.com/a/b"
+        assertEquals(null, resolveHttpUrl(base, "#section"))
+        assertEquals(null, resolveHttpUrl(base, "javascript:alert(1)"))
+        assertEquals(null, resolveHttpUrl(base, "data:text/plain,hi"))
+        assertEquals(null, resolveHttpUrl(null, "/root"))
+        assertEquals(null, resolveHttpUrl("not a url", "next.html"))
+    }
 }

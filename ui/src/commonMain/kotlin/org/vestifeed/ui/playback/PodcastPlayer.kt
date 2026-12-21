@@ -84,7 +84,9 @@ class PodcastPlayer(private val state: AppState) {
                         state.platform.openAudioExternally(
                             url = proxiedUrl(row.href),
                             useBuiltInBrowser = state.conf.useBuiltInBrowser,
-                        ) { downloadProgress = it }
+                        ) {
+                            if (token == prepareToken) downloadProgress = it
+                        }
                     } finally {
                         if (token == prepareToken) {
                             preparingLinkId = null
@@ -105,7 +107,7 @@ class PodcastPlayer(private val state: AppState) {
         prepareJob = state.scope.launch {
             try {
                 val uri = state.platform.cacheAudio(proxiedUrl(row.href)) {
-                    downloadProgress = it
+                    if (token == prepareToken) downloadProgress = it
                 }
                 if (uri != null && token == prepareToken) {
                     state.withDb { state.db.link.updateEnclosureProgress(row.linkId, null, uri) }

@@ -211,6 +211,8 @@ internal fun AtomLink.toLink(
 
 internal fun AtomEntry.toEntry(feedId: String): Pair<EntryTable.Entry, List<LinkTable.Link>> {
     val now = Clock.System.now()
+    val publishedAt = published.toInstantOrNull()
+    val updatedAt = updated.toInstantOrNull()
     return Pair(
         EntryTable.Entry(
             contentType = content.type.asContentType(),
@@ -220,8 +222,8 @@ internal fun AtomEntry.toEntry(feedId: String): Pair<EntryTable.Entry, List<Link
             id = id,
             feedId = feedId,
             title = title,
-            published = published.toInstantOrNull() ?: now,
-            updated = updated.toInstantOrNull() ?: published.toInstantOrNull() ?: now,
+            published = publishedAt ?: updatedAt ?: now,
+            updated = updatedAt ?: publishedAt ?: now,
             authorName = authorName,
             extRead = false,
             extReadSynced = true,

@@ -384,6 +384,7 @@ class AppState(
     suspend fun addFeedByUrl(rawUrl: String): Result<FeedTable.Feed> = withDb {
         runCatching {
             val result = backend(db, userAgent).addFeed(rawUrl.trim().withHttpsScheme().toUrl(), null)
+            var storedFeed = result.feed
             db.transaction {
                 val existing = db.feed.selectById(result.feed.id)
                 val feed = if (existing == null) {
@@ -398,6 +399,7 @@ class AppState(
                         extShowPreviewImages = existing.extShowPreviewImages,
                     )
                 }
+                storedFeed = feed
                 db.feed.insertOrReplace(feed)
                 db.link.insertForFeed(feed.id, result.feedLinks)
                 val localStates = db.entry.selectLocalStatesByFeedId(feed.id)
@@ -421,7 +423,7 @@ class AppState(
             }
             refreshUnreadCount()
             refreshHasPodcasts()
-            result.feed
+            storedFeed
         }
     }
 
