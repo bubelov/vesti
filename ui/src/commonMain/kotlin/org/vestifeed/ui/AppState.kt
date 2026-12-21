@@ -137,6 +137,12 @@ class AppState(
     /** Title of the entry shown by [Screen.EntryDetail], for the share action. */
     var entryTitle by mutableStateOf("")
 
+    /**
+     * Name of the feed the entry shown by [Screen.EntryDetail] belongs to. The
+     * entry screen publishes it on load and the app bar uses it as the title.
+     */
+    var entryFeedTitle by mutableStateOf("")
+
     /** The entry's HTML alternate link, or null. Drives "Open in browser". */
     var entryHref by mutableStateOf<String?>(null)
 

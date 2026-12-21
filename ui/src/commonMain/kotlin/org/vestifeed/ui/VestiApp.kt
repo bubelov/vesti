@@ -295,7 +295,7 @@ private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
             is EntriesList.BelongToFeed -> stringResource(Res.string.feed)
             is EntriesList.BelongToTag -> stringResource(Res.string.tag)
         }
-        is Screen.EntryDetail -> stringResource(Res.string.entry)
+        is Screen.EntryDetail -> state.entryFeedTitle.ifBlank { stringResource(Res.string.entry) }
         Screen.Feeds -> stringResource(Res.string.feeds)
         Screen.CuratedFeeds -> stringResource(Res.string.curated_feeds)
         is Screen.CuratedCollection -> curatedCollection?.name

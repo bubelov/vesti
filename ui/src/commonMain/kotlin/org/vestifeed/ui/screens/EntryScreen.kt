@@ -78,7 +78,6 @@ import org.vestifeed.ui.resources.previous_match
 @Composable
 fun EntryScreen(state: AppState, entryId: String) {
     var entry by remember { mutableStateOf<EntryTable.Entry?>(null) }
-    var feedTitle by remember { mutableStateOf("") }
     // Distinguishes "the query has not returned yet" from "the entry is gone"
     // (for example, pruned or deleted on the server while the screen was open).
     var loaded by remember { mutableStateOf(false) }
@@ -104,7 +103,7 @@ fun EntryScreen(state: AppState, entryId: String) {
         state.entryHref = links.firstOrNull {
             it.rel == AtomLinkRel.Alternate && it.type?.startsWith("text/html") == true
         }?.href ?: links.firstOrNull { it.rel == AtomLinkRel.Alternate }?.href
-        feedTitle = state.withDb {
+        state.entryFeedTitle = state.withDb {
             loadedEntry?.let { state.db.feed.selectById(it.feedId)?.title }
         } ?: ""
         loaded = true
@@ -116,6 +115,7 @@ fun EntryScreen(state: AppState, entryId: String) {
         // Anything fetched or written belongs to the entry that was open, not
         // this one.
         state.clearEntryOverrides()
+        state.entryFeedTitle = ""
         reload()
     }
 
@@ -261,8 +261,7 @@ fun EntryScreen(state: AppState, entryId: String) {
                     Spacer(Modifier.height(6.dp))
 
                     val meta = metaLine(
-                        feedTitle,
-                        current.authorName,
+                        current.authorName.takeIf { state.conf.showAuthorName }.orEmpty(),
                         formatLocalizedDate(current.published, state.conf.language),
                     )
                     Text(
