@@ -182,6 +182,10 @@ fun PodcastsScreen(state: AppState) {
                                 modifier = Modifier.clickable {
                                     state.navigate(Screen.EntryDetail(row.entryId))
                                 },
+                                // Keep the leading and play icons centred when a
+                                // long title wraps: ListItem's default alignment
+                                // switches to top once the row grows past one line.
+                                verticalAlignment = Alignment.CenterVertically,
                                 leadingContent = {
                                     MaterialSymbol(
                                         glyph = MaterialSymbols.Podcasts,
