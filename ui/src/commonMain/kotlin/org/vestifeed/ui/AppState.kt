@@ -24,6 +24,7 @@ import org.vestifeed.sync.BackgroundSyncPolicy
 import org.vestifeed.sync.Sync
 import org.vestifeed.sync.SyncReason
 import org.vestifeed.ui.curated.loadCuratedCatalog
+import org.vestifeed.ui.playback.PodcastPlayer
 import org.vestifeed.ui.resources.Res
 import org.vestifeed.ui.resources.allow_vesti_to_install_updates
 import org.vestifeed.ui.resources.could_not_check_for_updates
@@ -400,6 +401,9 @@ class AppState(
 
     val sync = Sync(scope, db, userAgent)
 
+    /** App-wide podcast playback, shared by the Podcasts tab and the mini player. */
+    val podcastPlayer = PodcastPlayer(this)
+
     /**
      * The host's self-update channel, or null where the app cannot install
      * packages (desktop, browser). Everything below is inert without one.
@@ -627,6 +631,7 @@ class AppState(
     fun defaultTab(): Screen = Screen.Entries(EntriesList.Unread)
 
     fun logout() {
+        podcastPlayer.stop()
         scope.launch {
             withDb {
                 db.conf.delete()
@@ -667,6 +672,7 @@ class AppState(
             AuthEvents.reset()
             return
         }
+        podcastPlayer.stop()
         withDb {
             db.conf.update { it.copy(minifluxUrl = null, minifluxToken = null) }
         }

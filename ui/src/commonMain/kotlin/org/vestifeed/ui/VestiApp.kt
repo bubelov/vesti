@@ -84,6 +84,7 @@ import org.vestifeed.ui.resources.tags
 import org.vestifeed.ui.resources.unread
 import org.vestifeed.ui.resources.unread_n
 import org.vestifeed.sync.SyncReason
+import org.vestifeed.ui.playback.PodcastNowPlayingBar
 import org.vestifeed.ui.screens.AuthScreen
 import org.vestifeed.ui.screens.CuratedCollectionScreen
 import org.vestifeed.ui.screens.CuratedCollectionsScreen
@@ -182,9 +183,14 @@ private fun MainScaffold(state: AppState, screen: Screen) {
             topBar = { AppTopBar(state, screen, onSearch = { searchOpen = true }) },
             // The bar switches between the root tabs; a pushed screen (an entry, a
             // feed's settings) is a detour under the back arrow, and giving it the
-            // bar's height buys nothing while it competes with the content.
+            // bar's height buys nothing while it competes with the content. The
+            // podcast player stays above either, so it survives navigation.
             bottomBar = {
-                if (!state.canGoBack()) BottomBar(state, screen)
+                Column {
+                    val pushed = state.canGoBack()
+                    PodcastNowPlayingBar(state, padNavigationBars = pushed)
+                    if (!pushed) BottomBar(state, screen)
+                }
             },
             floatingActionButton = {
                 // Following a new feed is the Feeds screen's primary action.
