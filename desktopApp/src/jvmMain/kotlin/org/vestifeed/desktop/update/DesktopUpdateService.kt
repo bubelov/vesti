@@ -132,10 +132,15 @@ class DesktopUpdateService(
         try {
             download(manifest, partial, onProgress)
             // An AppImage has to stay executable; keeping the old file's mode also
-            // preserves anything the user set on it.
+            // preserves anything the user set on it. Only fall back to adding
+            // owner execute when POSIX permissions cannot be read (and never
+            // widen group/other execute bits the old file did not have).
             val permissions = runCatching { Files.getPosixFilePermissions(target) }.getOrNull()
-            if (permissions != null) Files.setPosixFilePermissions(partial, permissions)
-            partial.toFile().setExecutable(true, false)
+            if (permissions != null) {
+                Files.setPosixFilePermissions(partial, permissions)
+            } else {
+                partial.toFile().setExecutable(true, true)
+            }
 
             try {
                 Files.move(

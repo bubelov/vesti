@@ -9,6 +9,9 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.system.exitProcess
@@ -149,7 +152,8 @@ class DesktopVestiPlatform : VestiPlatform {
 
 /** A stable cache file name for [url], keeping the audio extension. */
 private fun audioFileName(url: String): String {
-    val ext = url.substringBefore('?')
+    val ext = url.substringBefore('#')
+        .substringBefore('?')
         .substringAfterLast('/')
         .substringAfterLast('.', "")
         .takeIf { it.length in 1..5 && it.all(Char::isLetterOrDigit) }
@@ -176,7 +180,11 @@ private fun downloadToFile(
         return file.absolutePath
     }
 
-    val tmp = File(file.parentFile, "${file.name}.part")
+    val targetFile = file.absoluteFile
+    val parent = targetFile.parentFile ?: return null
+    val tmp = runCatching {
+        Files.createTempFile(parent.toPath(), ".${targetFile.name}.", ".part").toFile()
+    }.getOrNull() ?: return null
     return runCatching {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
@@ -203,9 +211,17 @@ private fun downloadToFile(
         } finally {
             connection.disconnect()
         }
-        if (file.exists()) file.delete()
-        if (!tmp.renameTo(file)) error("Could not move ${tmp.name} into place")
-        file.absolutePath
+        try {
+            Files.move(
+                tmp.toPath(),
+                targetFile.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(tmp.toPath(), targetFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        targetFile.absolutePath
     }.getOrElse {
         tmp.delete()
         null

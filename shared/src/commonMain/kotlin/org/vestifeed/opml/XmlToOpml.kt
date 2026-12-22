@@ -22,7 +22,7 @@ private fun Document.toOpml(): OpmlDocument {
         throw Exception("OPML version is missing")
     }
 
-    val opmlVersion = opmlVersion(opmlElement.attr("version")).getOrElse {
+    val opmlVersion = opmlVersion(opmlElement.attr("version").trim()).getOrElse {
         throw Exception("Unsupported OPML version: ${opmlElement.attr("version")}", it)
     }
 

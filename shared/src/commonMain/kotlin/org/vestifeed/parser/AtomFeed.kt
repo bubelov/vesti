@@ -114,7 +114,7 @@ fun atomFeed(document: Document): Result<AtomFeed> {
 
     // Only the feed's own direct children count: searching descendants would
     // pick up the first entry's title or author as if they were the feed's.
-    val title = documentElement.childElements("title").firstOrNull()?.text()
+    val title = documentElement.childElements("title").firstOrNull()?.text()?.trim()
         ?: return Result.failure(Exception("Channel has no title"))
 
     val links = documentElement.childElements("link")
@@ -136,7 +136,7 @@ fun atomFeed(document: Document): Result<AtomFeed> {
 fun atomEntries(document: Document): Result<List<AtomEntry>> {
     val feedElement = document.children().firstOrNull()
         ?: return Result.failure(Exception("Feed ID is missing"))
-    val feedId = feedElement.childElements("id").firstOrNull()?.text()
+    val feedId = feedElement.childElements("id").firstOrNull()?.text()?.trim()
         ?: return Result.failure(Exception("Feed ID is missing"))
 
     // RFC 4287 §4.1.1: an entry may omit atom:author when the feed supplies
@@ -151,12 +151,12 @@ fun atomEntries(document: Document): Result<List<AtomEntry>> {
     val parsedEntries = entries.mapNotNull { entry ->
         // > atom:entry elements MUST contain exactly one atom:id element.
         // Source: https://tools.ietf.org/html/rfc4287
-        val id = entry.childElements("id").firstOrNull()?.text() ?: return@mapNotNull null
+        val id = entry.childElements("id").firstOrNull()?.text()?.trim() ?: return@mapNotNull null
 
         // > atom:entry elements MUST contain exactly one atom:title element.
         // Source: https://tools.ietf.org/html/rfc4287
         val title =
-            entry.childElements("title").firstOrNull()?.text() ?: return@mapNotNull null
+            entry.childElements("title").firstOrNull()?.text()?.trim() ?: return@mapNotNull null
 
         val links = entry.childElements("link")
             .map { element -> element.toAtomLink().getOrElse { return Result.failure(it) } }
@@ -232,7 +232,7 @@ fun atomEntries(document: Document): Result<List<AtomEntry>> {
                 val element = summaryElements.first()
                 summary = AtomEntrySummary(
                     type = element.attr("type").trim(),
-                    text = element.text(),
+                    text = element.text().trim(),
                 )
             }
 
@@ -304,7 +304,7 @@ private fun Element.childElements(tag: String): List<Element> =
 
 /** The `atom:name` of this `atom:author` element, or "" when it has none. */
 private fun Element.authorName(): String =
-    childElements("name").firstOrNull()?.text().orEmpty()
+    childElements("name").firstOrNull()?.text()?.trim().orEmpty()
 
 private fun Element.toAtomLink(): Result<AtomLink> {
     val rawRel = attr("rel").trim()
@@ -320,7 +320,7 @@ private fun Element.toAtomLink(): Result<AtomLink> {
 
     val lengthAttrName = "length"
 
-    val length = attr(lengthAttrName).trim().toLongOrNull()
+    val length = attr(lengthAttrName).trim().toLongOrNull()?.takeIf { it >= 0L }
 
     return Result.success(
         AtomLink(

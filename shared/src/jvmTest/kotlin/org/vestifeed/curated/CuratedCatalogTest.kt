@@ -61,5 +61,7 @@ class CuratedCatalogTest {
         assertEquals("example.com", feedHost("http://www.example.com/rss?a=1"))
         assertEquals("sub.example.com", feedHost("https://sub.example.com"))
         assertEquals("example.com", feedHost("example.com/feed"))
+        assertEquals("Example.com", feedHost("  HTTPS://user@WWW.Example.com:8080/x "))
+        assertEquals("2001:db8::1", feedHost("https://[2001:db8::1]:8080/x"))
     }
 }

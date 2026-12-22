@@ -30,6 +30,7 @@ internal fun stripHtml(html: String, preserveParagraphs: Boolean = false): Strin
             .replace(WHITESPACE, " ")
             .replace(BR, "\n")
             .replace(LINE_END, "\n")
+            .replace(CELL_END, " ")
             .replace(PARAGRAPH_END, "\n\n")
             .replace(PARAGRAPH_START, "\n\n")
             .replace(TAG, "")
@@ -43,6 +44,27 @@ internal fun stripHtml(html: String, preserveParagraphs: Boolean = false): Strin
     // whitespace collapsing and matching see a single kind of space.
     text = text.decodeHtmlEntities().replace('\u00A0', ' ')
 
+    // Some feeds double-encode their HTML body, so block markup appears only
+    // after entity decoding. Strip that markup too, but leave an escaped
+    // inline tag such as `&lt;b&gt;` in ordinary prose alone: it is literal
+    // article text, not a tag the source meant to render.
+    if (containsBlockMarkup(text)) {
+        val decoded = text
+            .replace(SCRIPT_OR_STYLE, " ")
+            .replace(COMMENT, " ")
+        text = if (preserveParagraphs) {
+            decoded
+                .replace(BR, "\n")
+                .replace(LINE_END, "\n")
+                .replace(CELL_END, " ")
+                .replace(PARAGRAPH_END, "\n\n")
+                .replace(PARAGRAPH_START, "\n\n")
+                .replace(TAG, "")
+        } else {
+            decoded.replace(BLOCK_TAG, " ").replace(TAG, "")
+        }
+    }
+
     return if (preserveParagraphs) {
         text
             .replace(HORIZONTAL_WHITESPACE, " ")
@@ -54,9 +76,18 @@ internal fun stripHtml(html: String, preserveParagraphs: Boolean = false): Strin
     }
 }
 
-private val TAG = Regex("</?[A-Za-z][^>]*>|<![^>]*>")
+private fun containsBlockMarkup(text: String): Boolean =
+    PARAGRAPH_START.containsMatchIn(text) ||
+        PARAGRAPH_END.containsMatchIn(text) ||
+        BR.containsMatchIn(text) ||
+        LINE_END.containsMatchIn(text) ||
+        CELL_END.containsMatchIn(text) ||
+        SCRIPT_OR_STYLE.containsMatchIn(text) ||
+        COMMENT.containsMatchIn(text)
+
+private val TAG = Regex("""</?[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>|<![^>]*>""")
 private val BLOCK_TAG = Regex(
-    "</?(?:p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|h[1-6]|ul|ol|li|table|tr|td|th|dl|dt|dd|br)\\b[^>]*>",
+    """</?(?:p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|h[1-6]|ul|ol|li|table|tr|td|th|dl|dt|dd|br)\b(?:[^>"']|"[^"]*"|'[^']*')*>""",
     RegexOption.IGNORE_CASE,
 )
 private val WHITESPACE = Regex("\\s+")
@@ -74,7 +105,7 @@ private val SCRIPT_OR_STYLE = Regex(
 private val COMMENT = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
 
 /** A hard line break. */
-private val BR = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+private val BR = Regex("""<br\b(?:[^>"']|"[^"]*"|'[^']*')*/?>""", RegexOption.IGNORE_CASE)
 
 /**
  * Ends of line-oriented blocks: list items and table rows read as separate
@@ -82,9 +113,12 @@ private val BR = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
  */
 private val LINE_END = Regex("</(?:li|tr|dt|dd)\\s*>", RegexOption.IGNORE_CASE)
 
+/** Table cells stay on one line, separated by a space. */
+private val CELL_END = Regex("</(?:td|th)\\s*>", RegexOption.IGNORE_CASE)
+
 /** Starts of paragraph-level blocks; text before them is separated as well. */
 private val PARAGRAPH_START = Regex(
-    "<(?:p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|h[1-6]|ul|ol|table|dl)\\b[^>]*>",
+    """<(?:p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|h[1-6]|ul|ol|table|dl)\b(?:[^>"']|"[^"]*"|'[^']*')*>""",
     RegexOption.IGNORE_CASE,
 )
 

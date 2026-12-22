@@ -31,8 +31,10 @@ internal fun dataDirectoryFor(
         ?.takeIf { it.isAbsolute }
         ?.path
     return when {
+        // Check macOS before Windows: "Darwin" also contains "win".
+        os.contains("mac") || os.contains("darwin") ->
+            File(home, "Library/Application Support/Vesti")
         os.contains("win") -> File(envDir("APPDATA") ?: home, "Vesti")
-        os.contains("mac") -> File(home, "Library/Application Support/Vesti")
         else -> File(envDir("XDG_DATA_HOME") ?: "$home/.local/share", "Vesti")
     }
 }

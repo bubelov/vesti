@@ -26,6 +26,7 @@ class DbStatsFormattingTest {
         assertEquals("1.0 KB", formatBytes(1_024))
         assertEquals("1.5 KB", formatBytes(1_536))
         assertEquals("48.2 MB", formatBytes(50_540_000))
+        assertEquals("1.0 MB", formatBytes(1_048_575))
     }
 
     @Test

@@ -249,9 +249,30 @@ class EntryBlocksTest {
     }
 
     @Test
+    fun lazyLoadedImagePrefersDataSrcOverAResolvablePlaceholder() {
+        val html = "<img src=\"/blank.gif\" data-src=\"/real.jpg\">"
+
+        assertEquals(
+            listOf(EntryBlock.Image("https://example.com/real.jpg", null)),
+            parseEntryBlocks(html, "https://example.com/post/"),
+        )
+    }
+
+    @Test
+    fun imageSrcDoesNotMatchTheSuffixOfAnotherAttribute() {
+        val html = "<img xsrc=\"https://bad.example/x.jpg\" src=\"https://good.example/x.jpg\">"
+
+        assertEquals(
+            listOf(EntryBlock.Image("https://good.example/x.jpg", null)),
+            parseEntryBlocks(html),
+        )
+    }
+
+    @Test
     fun resolveLink_leavesAbsoluteUrlsAlone() {
         assertEquals("https://x/y", resolveLink("https://x/y", baseUrl = null))
         assertEquals("http://x/y", resolveLink("http://x/y", baseUrl = null))
+        assertEquals(null, resolveLink("https://", baseUrl = null))
     }
 
     @Test

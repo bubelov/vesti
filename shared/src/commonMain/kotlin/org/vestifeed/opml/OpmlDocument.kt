@@ -25,8 +25,9 @@ data class OpmlOutline(
 )
 
 fun opmlVersion(value: String): Result<OpmlVersion> {
+    val normalized = value.trim()
     return runCatching {
-        OpmlVersion.values().single { it.value == value }
+        OpmlVersion.values().single { it.value == normalized }
     }
 }
 

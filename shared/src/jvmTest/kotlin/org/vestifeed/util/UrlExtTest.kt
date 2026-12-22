@@ -35,6 +35,8 @@ class UrlExtTest {
     @Test
     fun withHttpsScheme_handlesProtocolRelativeInput() {
         assertEquals("https://example.com/feed.xml", "//example.com/feed.xml".withHttpsScheme())
+        assertEquals("https://example.com/feed.xml", "  https://example.com/feed.xml  ".withHttpsScheme())
+        assertEquals("https://example.com", "  example.com  ".withHttpsScheme())
     }
 
     @Test
@@ -43,6 +45,9 @@ class UrlExtTest {
         assertEquals(null, "https:///path".toUrlOrNull())
         assertEquals(null, "http://:8080/path".toUrlOrNull())
         assertEquals("example.com", "https://user@example.com/x".toUrlOrNull()?.host)
+        assertEquals(null, "https://[::1]foo/x".toUrlOrNull())
+        assertEquals(null, "https://example.com:0/x".toUrlOrNull())
+        assertEquals("[::1]", "https://[::1]:8443/x".toUrlOrNull()?.host)
     }
 
     @Test

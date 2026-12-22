@@ -26,6 +26,15 @@ class InstantExtTest {
     }
 
     @Test
+    fun parsesNaiveDateTimeWithAnOffset() {
+        assertEquals(
+            Instant.parse("2026-07-09T06:19:01Z"),
+            "2026-07-09 11:19:01+05:00".toInstantOrNull(),
+        )
+        assertNull("2026-07-09 11:19:01+25:00".toInstantOrNull())
+    }
+
+    @Test
     fun dbStringKeepsChronologicalTextOrderWithinASecond() {
         val whole = Instant.parse("2026-08-02T13:16:00Z")
         val fractional = Instant.parse("2026-08-02T13:16:00.123Z")

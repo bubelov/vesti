@@ -393,6 +393,33 @@ class MinifluxTest {
         assertEquals(1_200L, db.entry.selectCount())
     }
 
+    @Test
+    fun syncIncrementalPagesThroughANewWholeSecondBiggerThanOnePage() = runBlocking {
+        db.conf.insert(
+            ConfTable.defaultConf().copy(
+                backend = ConfTable.Backend.Miniflux,
+                minifluxUrl = "http://localhost",
+                minifluxToken = "token",
+                minifluxIncrementalSyncTimestamp = "2024-01-01T00:00:00Z",
+            ),
+        )
+
+        // Every row has the exact whole-second timestamp the cursor advances
+        // to. Moving to it after the first page would make the strict
+        // `changed_at > cursor` filter drop the rest of this second.
+        val changedAt = Instant.parse("2024-01-02T00:00:00Z")
+        val entries = (1L..1_200L).map { id -> minifluxEntry(id = id, changedAt = changedAt) }
+        val api = ChangedEntriesApi(entries)
+
+        Miniflux(api, db).sync(initial = false)
+
+        assertEquals(1_200L, db.entry.selectCount())
+        assertEquals(
+            "2024-01-02T00:00:00Z",
+            db.conf.select().minifluxIncrementalSyncTimestamp,
+        )
+    }
+
     /**
      * A push sends only the entries whose local state has not reached the
      * server, with their absolute value — no feed or category re-fetch.

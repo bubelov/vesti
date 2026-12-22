@@ -27,4 +27,12 @@ class DesktopPathsTest {
             dataDirectoryFor("Windows 11", "/home/user") { if (it == "APPDATA") "" else null },
         )
     }
+
+    @kotlin.test.Test
+    fun darwinIsTreatedAsMacNotWindows() {
+        kotlin.test.assertEquals(
+            File("/home/user/Library/Application Support/Vesti"),
+            dataDirectoryFor("Darwin", "/home/user") { null },
+        )
+    }
 }

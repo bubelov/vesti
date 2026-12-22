@@ -131,6 +131,8 @@ class TagTable(private val conn: SQLiteConnection) {
      * ever rewrites tags marked `Miniflux`, so an unknown tag stays local
      * instead of being deleted as a category the server dropped.
      */
-    private fun sourceFromString(value: String): Source =
-        Source.entries.firstOrNull { it.name.lowercase() == value } ?: Source.Embedded
+    private fun sourceFromString(value: String): Source {
+        val normalized = value.lowercase()
+        return Source.entries.firstOrNull { it.name.lowercase() == normalized } ?: Source.Embedded
+    }
 }

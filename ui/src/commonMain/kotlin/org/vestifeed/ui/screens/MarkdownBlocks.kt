@@ -16,7 +16,35 @@ internal fun parseMarkdownBlocks(
     markdown: String,
     baseUrl: String?,
     title: String?,
-): List<EntryBlock> = parseEntryBlocks(markdownToHtml(markdown, title), baseUrl)
+): List<EntryBlock> {
+    val blocks = parseEntryBlocks(markdownToHtml(markdown, title), baseUrl)
+    return blocks.map { block ->
+        when (block) {
+            is EntryBlock.Paragraph -> block.copy(text = restoreAngleBrackets(block.text))
+            is EntryBlock.Heading -> block.copy(text = restoreAngleBrackets(block.text))
+            is EntryBlock.Image -> block.copy(
+                url = restoreAngleBrackets(block.url),
+                caption = block.caption?.let(::restoreAngleBrackets),
+            )
+        }
+    }
+}
+
+// Literal angle brackets in code must survive HtmlText's post-decode tag
+// stripping. Placeholders are one UTF-16 code unit each, so restoring them
+// after parsing keeps every recorded link span offset valid.
+private const val ANGLE_LT_PLACEHOLDER = "\uE000"
+private const val ANGLE_GT_PLACEHOLDER = "\uE001"
+
+private fun protectAngleBrackets(escapedHtml: String): String =
+    escapedHtml
+        .replace("&lt;", ANGLE_LT_PLACEHOLDER)
+        .replace("&gt;", ANGLE_GT_PLACEHOLDER)
+
+private fun restoreAngleBrackets(text: String): String =
+    text
+        .replace(ANGLE_LT_PLACEHOLDER, "<")
+        .replace(ANGLE_GT_PLACEHOLDER, ">")
 
 private fun markdownToHtml(markdown: String, title: String?): String {
     val html = StringBuilder()
@@ -41,8 +69,10 @@ private fun markdownToHtml(markdown: String, title: String?): String {
         }
         if (inFence) {
             // Code is shown verbatim; escaping is what keeps it from being read
-            // as markup by the HTML parser downstream.
-            html.append(escapeHtml(line)).append('\n')
+            // as markup by the HTML parser downstream. `<br>` rather than a
+            // literal newline keeps each source line separate: the prose
+            // stripper collapses raw whitespace before rendering.
+            html.append(protectAngleBrackets(escapeHtml(line))).append("<br>")
             continue
         }
         if (line.isBlank()) {
@@ -106,8 +136,10 @@ private fun markdownToHtml(markdown: String, title: String?): String {
 
 /** A `<figure>` for a Markdown image, with its alt text as the caption. */
 private fun figureHtml(alt: String, src: String): String {
-    val caption = alt.takeIf { it.isNotBlank() }?.let { "<figcaption>${escapeHtml(it)}</figcaption>" }
-    return "<figure><img src=\"${escapeHtml(src)}\">${caption.orEmpty()}</figure>"
+    val caption = alt.takeIf { it.isNotBlank() }?.let {
+        "<figcaption>${protectAngleBrackets(escapeHtml(it))}</figcaption>"
+    }
+    return "<figure><img src=\"${protectAngleBrackets(escapeHtml(src))}\">${caption.orEmpty()}</figure>"
 }
 
 /**
@@ -128,7 +160,7 @@ private fun inlineHtml(text: String): String {
     val codeSpans = mutableListOf<String>()
     html = INLINE_CODE.replace(html) { match ->
         val token = placeholder("code", codeSpans.size)
-        codeSpans += match.groupValues[1]
+        codeSpans += protectAngleBrackets(match.groupValues[1])
         token
     }
 
@@ -164,7 +196,7 @@ private fun inlineFormatting(html: String): String {
     val codeSpans = mutableListOf<String>()
     var out = INLINE_CODE.replace(html) { match ->
         val token = placeholder("code", codeSpans.size)
-        codeSpans += match.groupValues[1]
+        codeSpans += protectAngleBrackets(match.groupValues[1])
         token
     }
     out = STRONG.replace(out) { it.groupValues[1] }

@@ -3,6 +3,7 @@ package org.vestifeed.ui.playback
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -87,6 +88,11 @@ class PodcastPlayer(private val state: AppState) {
                         ) {
                             if (token == prepareToken) downloadProgress = it
                         }
+                    } catch (c: CancellationException) {
+                        throw c
+                    } catch (_: Throwable) {
+                        // The host reports failures by returning/throwing; the
+                        // row simply returns to its idle state.
                     } finally {
                         if (token == prepareToken) {
                             preparingLinkId = null
@@ -116,9 +122,13 @@ class PodcastPlayer(private val state: AppState) {
                     playingLinkId = row.linkId
                     playingTitle = row.entryTitle
                     positionMs = 0L
-                    durationMs = state.platform.audioDurationMs() ?: 0L
+                    durationMs = runCatching { state.platform.audioDurationMs() }.getOrNull() ?: 0L
                     startPolling(row.linkId)
                 }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (_: Throwable) {
+                // Download/playback failure leaves the player idle.
             } finally {
                 if (token == prepareToken) {
                     preparingLinkId = null

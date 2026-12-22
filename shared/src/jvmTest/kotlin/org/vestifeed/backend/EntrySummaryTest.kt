@@ -144,4 +144,14 @@ class EntrySummaryTest {
         assert(!summary.contains("<p>")) { "got: $summary" }
         assert(summary.startsWith("aaaa")) { "got: $summary" }
     }
+
+    @Test
+    fun doubleEncodedScriptBodiesAreDropped() {
+        val html = "&lt;script&gt;alert('x')&lt;/script&gt;&lt;p&gt;${"a".repeat(90)}&lt;/p&gt;"
+
+        val summary = html.toEntrySummary()
+
+        assert(!summary.contains("alert")) { "got: $summary" }
+        assert(summary.startsWith("aaaa")) { "got: $summary" }
+    }
 }

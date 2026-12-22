@@ -320,16 +320,18 @@ private fun startUi(
         }
 
         // Remember the geometry for the next launch. A drag produces a stream of
-        // updates, so the write is coalesced instead of issued per frame.
+        // updates, so the write is coalesced instead of issued per frame. The
+        // readiness flag is part of the flow's key so the initial geometry is
+        // still persisted once startup has finished settling the window.
         LaunchedEffect(windowState) {
-            snapshotFlow { windowState.placement to windowState.size }
-                .collectLatest { (placement, size) ->
+            snapshotFlow { Triple(windowState.placement, windowState.size, geometryReady) }
+                .collectLatest { (placement, size, ready) ->
                     // Record the floating size before the debounce: a resize
                     // followed immediately by maximizing cancels this collector,
                     // and the saved restore size must still be the latest one.
                     if (placement == WindowPlacement.Floating) restoreSize = size
                     delay(500)
-                    if (!geometryReady) return@collectLatest
+                    if (!ready) return@collectLatest
                     runCatching { persistGeometry(windowState, restoreSize, geometryFile) }
                         .onFailure { println("vesti: could not save the window geometry: $it") }
                 }

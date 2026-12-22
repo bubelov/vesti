@@ -107,13 +107,13 @@ fun rssFeed(document: Document): Result<RssFeed> {
     val channel = root.childElements("channel").firstOrNull()
         ?: return Result.failure(Exception("Missing element: channel"))
 
-    val title = channel.childElements("title").firstOrNull()?.text()
+    val title = channel.childElements("title").firstOrNull()?.text()?.trim()
         ?: return Result.failure(Exception("Channel has no title"))
 
-    val link = channel.childElements("link").firstOrNull()?.text()
+    val link = channel.childElements("link").firstOrNull()?.text()?.trim()
         ?: return Result.failure(Exception("Channel has no link"))
 
-    val description = channel.childElements("description").firstOrNull()?.text()
+    val description = channel.childElements("description").firstOrNull()?.text()?.trim()
         ?: return Result.failure(Exception("Channel has no description"))
 
     return Result.success(
@@ -135,13 +135,13 @@ fun rdfFeed(document: Document): Result<RssFeed> {
     val channel = root.childElements("channel").firstOrNull()
         ?: return Result.failure(Exception("Missing element: channel"))
 
-    val title = channel.childElements("title").firstOrNull()?.text()
+    val title = channel.childElements("title").firstOrNull()?.text()?.trim()
         ?: return Result.failure(Exception("Channel has no title"))
 
-    val link = channel.childElements("link").firstOrNull()?.text()
+    val link = channel.childElements("link").firstOrNull()?.text()?.trim()
         ?: return Result.failure(Exception("Channel has no link"))
 
-    val description = channel.childElements("description").firstOrNull()?.text()
+    val description = channel.childElements("description").firstOrNull()?.text()?.trim()
         ?: return Result.failure(Exception("Channel has no description"))
 
     return Result.success(
@@ -166,13 +166,13 @@ fun rssItems(document: Document): Result<List<Result<RssItem>>> {
     val itemElements = root.getElementsByTag("item")
 
     val items: List<Result<RssItem>> = itemElements.map { element ->
-        val link = element.getElementsByTag("link").first()?.text()
+        val link = element.getElementsByTag("link").firstOrNull()?.text()?.trim()
 
         val categories = element.getElementsByTag("category")
             .map { categoryElement ->
                 RssItemCategory(
-                    domain = categoryElement.attr("domain").ifBlank { null },
-                    value = categoryElement.text(),
+                    domain = categoryElement.attr("domain").trim().ifBlank { null },
+                    value = categoryElement.text().trim(),
                 )
             }
 
@@ -185,22 +185,22 @@ fun rssItems(document: Document): Result<List<Result<RssItem>>> {
         }
 
         val comments = if (commentsElements.isEmpty()) null else {
-            commentsElements.single().text()
+            commentsElements.single().text().trim()
         }
 
         var enclosure: RssItemEnclosure? = null
 
-        element.getElementsByTag("enclosure").first()?.apply {
-            val rawUrl = attr("url").ifBlank { null }
+        element.getElementsByTag("enclosure").firstOrNull()?.apply {
+            val rawUrl = attr("url").trim().ifBlank { null }
                 ?: return@map Result.failure(Exception("Enclosure URL is missing"))
 
-            val rawLength = attr("length").ifBlank { null }
+            val rawLength = attr("length").trim().ifBlank { null }
                 ?: return@map Result.failure(Exception("Enclosure length is missing"))
 
-            val length = rawLength.toLongOrNull()
+            val length = rawLength.toLongOrNull()?.takeIf { it >= 0L }
                 ?: return@map Result.failure(Exception("Failed to parse enclosure length"))
 
-            val type = attr("type").ifBlank { null }
+            val type = attr("type").trim().ifBlank { null }
                 ?: return@map Result.failure(Exception("Enclosure type is missing"))
 
             enclosure = RssItemEnclosure(
@@ -219,40 +219,40 @@ fun rssItems(document: Document): Result<List<Result<RssItem>>> {
 
         var guid: RssItemGuid? = null
 
-        element.getElementsByTag("guid").first()?.apply {
+        element.getElementsByTag("guid").firstOrNull()?.apply {
             // RSS 2.0 makes isPermaLink optional with a default of true.
             val permalinkAttr = attr("isPermaLink").trim()
             val permalink = permalinkAttr.isEmpty() || permalinkAttr.equals("true", ignoreCase = true)
 
             guid = if (permalink) {
-                RssItemGuid.UrlGuid(text())
+                RssItemGuid.UrlGuid(text().trim())
             } else {
-                RssItemGuid.StringGuid(text())
+                RssItemGuid.StringGuid(text().trim())
             }
         }
 
         var source: RssItemSource? = null
 
-        element.getElementsByTag("source").first()?.apply {
-            val rawUrl = attr("url").ifBlank { null }
+        element.getElementsByTag("source").firstOrNull()?.apply {
+            val rawUrl = attr("url").trim().ifBlank { null }
                 ?: return@map Result.failure(Exception("Source URL is missing"))
 
             source = RssItemSource(
                 url = rawUrl,
-                value = text(),
+                value = text().trim(),
             )
         }
 
         val author = sequenceOf(
-            element.getElementsByTag("author").first()?.text()?.trim(),
-            element.getElementsByTag("dc:creator").first()?.text()?.trim(),
+            element.getElementsByTag("author").firstOrNull()?.text()?.trim(),
+            element.getElementsByTag("dc:creator").firstOrNull()?.text()?.trim(),
         ).firstOrNull { !it.isNullOrBlank() }
 
         Result.success(
             RssItem(
-                title = element.getElementsByTag("title").first()?.text(),
+                title = element.getElementsByTag("title").firstOrNull()?.text()?.trim(),
                 link = link,
-                description = element.getElementsByTag("description").first()?.text(),
+                description = element.getElementsByTag("description").firstOrNull()?.text()?.trim(),
                 author = author,
                 categories = categories,
                 comments = comments,

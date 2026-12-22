@@ -2,6 +2,7 @@ package org.vestifeed.ui.screens
 
 import org.vestifeed.util.decodeHtmlEntities
 import org.vestifeed.util.resolveHttpUrl
+import org.vestifeed.util.toUrlOrNull
 
 /**
  * A renderable piece of an entry's HTML body, in document order. The reader
@@ -177,7 +178,8 @@ internal fun resolveLink(href: String, baseUrl: String?): String? {
     if (target.isEmpty()) return null
     val lower = target.lowercase()
     return when {
-        lower.startsWith("http://") || lower.startsWith("https://") -> target
+        lower.startsWith("http://") || lower.startsWith("https://") ->
+            target.takeIf { it.toUrlOrNull() != null }
         lower.startsWith("mailto:") || lower.startsWith("tel:") -> target
         lower.startsWith("javascript:") || target.startsWith("#") -> null
         else -> resolveHttpUrl(baseUrl, target)
@@ -190,11 +192,15 @@ internal fun resolveLink(href: String, baseUrl: String?): String? {
  * absolute `http(s)` URL is dropped.
  */
 private fun imageSrc(html: String, baseUrl: String?): String? {
-    // Look through every candidate (src and lazy-load data-src) and take the
-    // first one that resolves to an http(s) URL, so a placeholder data URI in
-    // src does not hide a real data-src image.
-    for (match in IMG_SRC.findAll(html)) {
-        val src = match.groupValues[1].trim().decodeHtmlEntities()
+    // Prefer a lazy-load data-src over src: many feeds put a placeholder in
+    // src (a data URI, or a blank/spacer image that still resolves against the
+    // base URL) and the real picture in data-src. Fall back to src when the
+    // data-src candidate is missing or unusable.
+    val matches = IMG_SRC.findAll(html).toList()
+    val candidates = matches.filter { it.groupValues[1].equals("data-src", ignoreCase = true) } +
+        matches.filterNot { it.groupValues[1].equals("data-src", ignoreCase = true) }
+    for (match in candidates) {
+        val src = match.groupValues[2].trim().decodeHtmlEntities()
         if (src.isEmpty()) continue
         val resolved = resolveLink(src, baseUrl) ?: continue
         if (resolved.startsWith("http://", ignoreCase = true) ||
@@ -216,7 +222,7 @@ private val HEADING_OR_IMG = Regex(
 )
 
 private val IMG_SRC = Regex(
-    """(?:data-src|src)\s*=\s*["']([^"']+)["']""",
+    """(?<![A-Za-z0-9_-])(data-src|src)\s*=\s*["']([^"']*)["']""",
     RegexOption.IGNORE_CASE,
 )
 

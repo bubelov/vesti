@@ -288,7 +288,8 @@ internal fun formatCount(value: Long): String {
 }
 
 /** A human-readable byte size, e.g. `48.2 MB`. */
-internal fun formatBytes(bytes: Long): String {    val units = listOf("B", "KB", "MB", "GB", "TB")
+internal fun formatBytes(bytes: Long): String {
+    val units = listOf("B", "KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
     var unit = 0
     while (value >= 1024 && unit < units.lastIndex) {
@@ -296,7 +297,13 @@ internal fun formatBytes(bytes: Long): String {    val units = listOf("B", "KB",
         unit++
     }
     if (unit == 0) return "$bytes ${units[unit]}"
-    val rounded = kotlin.math.round(value * 10.0) / 10.0
+    var rounded = kotlin.math.round(value * 10.0) / 10.0
+    // 1048575 bytes is 1023.999... KB, which rounds to 1024.0; carry it into
+    // the next unit rather than printing an out-of-range KB value.
+    if (rounded >= 1024.0 && unit < units.lastIndex) {
+        rounded /= 1024.0
+        unit++
+    }
     return "$rounded ${units[unit]}"
 }
 

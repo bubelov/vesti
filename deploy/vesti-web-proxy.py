@@ -35,7 +35,7 @@ ALLOWED_FETCH_SITES = ("same-origin", "same-site", "none")
 def is_public_ip(text: str) -> bool:
     try:
         ip = ipaddress.ip_address(text)
-    except ValueError:
+    except (ValueError, TypeError):
         return False
     return ip.is_global and not (
         ip.is_private
@@ -44,13 +44,14 @@ def is_public_ip(text: str) -> bool:
         or ip.is_reserved
         or ip.is_multicast
         or ip.is_unspecified
+        or getattr(ip, "is_site_local", False)
     )
 
 
 def is_public_host(host: str) -> bool:
     try:
         infos = socket.getaddrinfo(host, None)
-    except (socket.gaierror, OSError, UnicodeError):
+    except Exception:  # noqa: BLE001 - any resolver failure means "not allowed"
         return False
     if not infos:
         return False
@@ -107,10 +108,15 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Rejects redirects that leave http(s) or point at a non-public host."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        parts = urllib.parse.urlsplit(newurl)
-        if parts.scheme not in ("http", "https"):
+        try:
+            parts = urllib.parse.urlsplit(newurl)
+            host = parts.hostname
+        except ValueError:
+            parts = None
+            host = None
+        if parts is None or parts.scheme not in ("http", "https"):
             raise urllib.error.HTTPError(newurl, 403, "forbidden redirect", headers, fp)
-        if not parts.hostname or not is_public_host(parts.hostname):
+        if not host or not is_public_host(host):
             raise urllib.error.HTTPError(newurl, 403, "forbidden redirect", headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -168,19 +174,28 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(400, "missing url")
             return
 
-        parts = urllib.parse.urlsplit(target)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
+        try:
+            parts = urllib.parse.urlsplit(target)
+            host = parts.hostname
+        except ValueError:
             self.send_error(400, "unsupported url")
             return
-        if not is_public_host(parts.hostname):
+        if parts.scheme not in ("http", "https") or not host:
+            self.send_error(400, "unsupported url")
+            return
+        if not is_public_host(host):
             self.send_error(403, "forbidden host")
             return
 
-        request = urllib.request.Request(
-            target,
-            method="HEAD" if head else "GET",
-            headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
-        )
+        try:
+            request = urllib.request.Request(
+                target,
+                method="HEAD" if head else "GET",
+                headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
+            )
+        except ValueError:
+            self.send_error(400, "unsupported url")
+            return
 
         headers_sent = False
         try:
@@ -203,13 +218,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("X-Proxy-Final-Url", response.geturl())
                 self.send_header("Cache-Control", "no-store")
-                if head:
+                no_body = head or response.status in (204, 205, 304) or 100 <= response.status < 200
+                if no_body:
                     self.send_header("Content-Length", "0")
                 else:
                     self.send_header("Transfer-Encoding", "chunked")
                 self.end_headers()
                 headers_sent = True
-                if head:
+                if no_body:
                     return
 
                 total = 0
@@ -241,7 +257,11 @@ class Handler(BaseHTTPRequestHandler):
                 error.headers.get("Content-Type", "text/plain") if error.headers else "text/plain"
             )
             self.send_header("Content-Type", content_type)
+            encoding = error.headers.get("Content-Encoding") if error.headers else None
+            if encoding:
+                self.send_header("Content-Encoding", encoding)
             self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             if not head and body:

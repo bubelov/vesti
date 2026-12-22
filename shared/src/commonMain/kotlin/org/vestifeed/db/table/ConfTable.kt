@@ -259,8 +259,13 @@ class ConfTable(private val conn: SQLiteConnection) {
      * [getEntriesView] already does for an unknown view.
      */
     private fun SQLiteStatement.getBackendOrNull(index: Int): Backend? =
-        if (isNull(index)) null else Backend.entries.firstOrNull { it.name.lowercase() == getText(index) }
+        if (isNull(index)) null else {
+            val value = getText(index).lowercase()
+            Backend.entries.firstOrNull { it.name.lowercase() == value }
+        }
 
-    private fun SQLiteStatement.getEntriesView(index: Int): EntriesView =
-        EntriesView.entries.firstOrNull { it.name.lowercase() == getText(index) } ?: EntriesView.Cards
+    private fun SQLiteStatement.getEntriesView(index: Int): EntriesView {
+        val value = getText(index).lowercase()
+        return EntriesView.entries.firstOrNull { it.name.lowercase() == value } ?: EntriesView.Cards
+    }
 }

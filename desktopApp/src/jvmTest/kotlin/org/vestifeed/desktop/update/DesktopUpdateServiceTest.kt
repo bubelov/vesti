@@ -124,6 +124,25 @@ class DesktopUpdateServiceTest {
     }
 
     @Test
+    fun anUpdateDoesNotWidenTheAppImagesPermissions() {
+        inTemporaryDirectory { directory ->
+            val target = installedAppImage(directory)
+            val ownerOnly = java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")
+            val posix = runCatching {
+                java.nio.file.Files.setPosixFilePermissions(target.toPath(), ownerOnly)
+            }.isSuccess
+            if (!posix) return@inTemporaryDirectory
+
+            service(target).replaceAppImage(manifest(sha256(download)), onProgress = {})
+
+            assertEquals(
+                ownerOnly,
+                java.nio.file.Files.getPosixFilePermissions(target.toPath()),
+            )
+        }
+    }
+
+    @Test
     fun aDismissedBuildIsRemembered() {
         inTemporaryDirectory { directory ->
             val service = DesktopUpdateService(

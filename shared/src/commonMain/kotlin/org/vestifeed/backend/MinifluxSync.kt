@@ -120,11 +120,27 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
                 }
             }
 
-            val byMinifluxId = remoteTags.associateBy { it.extMinifluxId }
+            val currentTags = db.tag.selectAll()
+            val byMinifluxId = currentTags
+                .filter { it.extSource == TagTable.Source.Miniflux && it.extMinifluxId != null }
+                .associateBy { it.extMinifluxId!! }
+            val byName = currentTags.associateBy { it.name }.toMutableMap()
             for (fresh in freshCategories) {
                 val existing = byMinifluxId[fresh.id]
                 val tag = if (existing == null) {
-                    TagTable.Tag(
+                    // A tag with this name may already exist locally (for
+                    // example one created during an Embedded session). The
+                    // `name` column is unique, so adopt that row instead of
+                    // failing the whole sync on an insert conflict.
+                    byName[fresh.title]?.takeIf {
+                        it.extSource == TagTable.Source.Embedded || it.extMinifluxId == null
+                    }?.let { sameName ->
+                        sameName.copy(
+                            name = fresh.title,
+                            extSource = TagTable.Source.Miniflux,
+                            extMinifluxId = fresh.id,
+                        )
+                    } ?: TagTable.Tag(
                         id = Uuid.random().toString(),
                         name = fresh.title,
                         extSource = TagTable.Source.Miniflux,
@@ -134,6 +150,8 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
                     existing.copy(name = fresh.title)
                 }
                 db.tag.insertOrReplace(tag)
+                existing?.let { byName.remove(it.name) }
+                byName[tag.name] = tag
             }
         }
 
@@ -284,24 +302,33 @@ internal class MinifluxSync(private val api: MinifluxApi, private val db: Databa
                 break
             }
             val rows = currentBatch.map(MinifluxMapping::toEntry)
-            val newChangedAfter = wholeSecond(rows.maxOf { it.first.updated })
+            val maxUpdated = rows.maxOf { it.first.updated }
+            val newChangedAfter = wholeSecond(maxUpdated)
             val movedOn = newChangedAfter > changedAfter
+            val fullPage = currentBatch.size >= MinifluxApi.MAX_PAGE_SIZE.toInt()
+            // If a full page ends exactly on a whole second, more rows may
+            // share that same `changed_at` second. Moving the cursor to it
+            // would make the next request (which filters strictly after the
+            // cursor second) skip those rows, so keep paging the current
+            // window until a later/fractional row or the final short page
+            // proves that second is complete.
+            val cursorMoved = movedOn && (!fullPage || maxUpdated > newChangedAfter)
             db.transaction {
                 rows.forEach {
                     db.entry.insertOrReplace(listOf(it.first))
                     db.link.reconcileForEntry(it.first.id, it.second)
                 }
-                if (movedOn) {
+                if (cursorMoved) {
                     db.conf.update {
                         it.copy(minifluxIncrementalSyncTimestamp = newChangedAfter.toString())
                     }
                 }
             }
-            if (currentBatch.size < MinifluxApi.MAX_PAGE_SIZE.toInt()) {
+            if (!fullPage) {
                 // The server returned everything it has after the cursor.
                 break
             }
-            if (movedOn) {
+            if (cursorMoved) {
                 // A row in a later second proves the window up to it was
                 // walked, so the cursor can move on. The `offset` belonged to
                 // the old window; the next request starts that second over,

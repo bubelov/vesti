@@ -78,14 +78,17 @@ private fun String.stripHtml(): String {
         .replace(TAG_REGEX, " ")
         .decodeHtmlEntities()
         .replace('\u00A0', ' ')
-    // Some feeds double-encode their HTML, so tags appear only after entity
-    // decoding. Strip markup-looking tags again without eating comparisons
+    // Some feeds double-encode their HTML, so tags and scripts appear only
+    // after entity decoding. Strip that markup too without eating comparisons
     // like "x < y > z".
     return decoded
+        .replace(SCRIPT_OR_STYLE_REGEX, " ")
+        .replace(COMMENT_REGEX, " ")
         .replace(ENCODED_TAG_REGEX, " ")
         .replace(Regex("\\s+"), " ")
         .trim()
 }
 
-private val TAG_REGEX = Regex("</?[A-Za-z][^>]*>|<![^>]*>")
-private val ENCODED_TAG_REGEX = Regex("</?[A-Za-z][A-Za-z0-9:-]*(?:\\s[^>]*)?/?>")
+private val TAG_REGEX = Regex("""</?[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>|<![^>]*>""")
+private val ENCODED_TAG_REGEX =
+    Regex("""</?[A-Za-z][A-Za-z0-9:-]*(?:[^>"']|"[^"]*"|'[^']*')*>""")

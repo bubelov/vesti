@@ -33,6 +33,7 @@ IPAddressDeny=0.0.0.0/8
 IPAddressDeny=240.0.0.0/4
 IPAddressDeny=fc00::/7
 IPAddressDeny=fe80::/10
+IPAddressDeny=fec0::/10
 IPAddressDeny=::/128
 RestrictNamespaces=yes
 LockPersonality=yes

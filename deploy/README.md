@@ -20,7 +20,8 @@ scp deploy/vesti-web-proxy.service       vesti:/etc/systemd/system/vesti-web-pro
 scp deploy/app.vestifeed.org.caddy       vesti:/etc/caddy/conf.d/app.vestifeed.org
 ssh vesti 'chmod +x /usr/local/bin/vesti-web-proxy.py
   systemctl daemon-reload
-  systemctl enable --now vesti-web-proxy.service
+  systemctl enable vesti-web-proxy.service
+  systemctl restart vesti-web-proxy.service
   caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy'
 ```
 

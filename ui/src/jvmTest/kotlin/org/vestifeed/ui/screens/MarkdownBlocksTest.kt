@@ -70,4 +70,22 @@ class MarkdownBlocksTest {
             ),
         )
     }
+
+    @Test
+    fun fencedCodeKeepsItsLineBreaks() {
+        val blocks = parseMarkdownBlocks(
+            "```\nfirst <b>\nsecond\n```",
+            baseUrl = null,
+            title = null,
+        )
+
+        assertEquals(listOf(EntryBlock.Paragraph("first <b>\nsecond")), blocks)
+    }
+
+    @Test
+    fun codeSpanKeepsLiteralAngleBrackets() {
+        val block = paragraph("Use `<b>` literally.")
+
+        assertEquals("Use <b> literally.", block.text)
+    }
 }

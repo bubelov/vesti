@@ -59,8 +59,14 @@ private fun shareTextJs(text: String): Unit =
         function fallback() {
             if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function() {});
         }
-        if (navigator.share) {
-            navigator.share({ text: text }).catch(fallback);
+        if (typeof navigator.share === 'function') {
+            try {
+                navigator.share({ text: text }).catch(function(error) {
+                    if (!error || error.name !== 'AbortError') fallback();
+                });
+            } catch (_) {
+                fallback();
+            }
         } else {
             fallback();
         }

@@ -24,8 +24,13 @@ fun String.toInstantOrNull(): Instant? {
     runCatching { Instant.parse(raw) }.getOrNull()?.let { return it }
 
     NAIVE_DATE_TIME.matchEntire(raw)?.let { match ->
-        val (year, month, day, hour, minute, second, fraction) = match.destructured
+        val (year, month, day, hour, minute, second, fraction, zone) = match.destructured
         val nanosecond = fraction.take(9).padEnd(9, '0').toIntOrNull() ?: 0
+        val offset = if (zone.isEmpty()) {
+            UtcOffset.ZERO
+        } else {
+            runCatching { parseOffset(zone) }.getOrNull() ?: return null
+        }
         return runCatching {
             LocalDateTime(
                 year = year.toInt(),
@@ -35,7 +40,7 @@ fun String.toInstantOrNull(): Instant? {
                 minute = minute.toInt(),
                 second = second.toInt(),
                 nanosecond = nanosecond,
-            ).toInstant(UtcOffset.ZERO)
+            ).toInstant(offset)
         }.getOrNull()
     }
 
@@ -77,7 +82,8 @@ fun Instant.toDbString(): String {
 }
 
 private val NAIVE_DATE_TIME = Regex(
-    """^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?$""",
+    """^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$""",
+    RegexOption.IGNORE_CASE,
 )
 
 private val RFC822 = Regex(

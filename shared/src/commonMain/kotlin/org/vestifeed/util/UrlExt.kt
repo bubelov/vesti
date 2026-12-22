@@ -10,10 +10,13 @@ fun String.toUrl(): Url = toUrlOrNull() ?: throw IllegalArgumentException("Not a
  * `bubelov.com` becomes `https://bubelov.com`. Already-schemed strings (the
  * common case of a pasted feed URL) are returned unchanged.
  */
-fun String.withHttpsScheme(): String = when {
-    startsWith("//") -> "https:$this"
-    SCHEME_PREFIX.containsMatchIn(this) -> this
-    else -> "https://$this"
+fun String.withHttpsScheme(): String {
+    val trimmed = trim()
+    return when {
+        trimmed.startsWith("//") -> "https:$trimmed"
+        SCHEME_PREFIX.containsMatchIn(trimmed) -> trimmed
+        else -> "https://$trimmed"
+    }
 }
 
 /** A leading `scheme://`; a `://` later in the path or query is not a scheme. */
@@ -44,8 +47,24 @@ fun String.toUrlOrNull(): Url? {
     val host = if (hostPort.startsWith("[")) {
         val close = hostPort.indexOf(']')
         if (close <= 1) return null
+        val suffix = hostPort.substring(close + 1)
+        if (suffix.isNotEmpty()) {
+            if (!suffix.startsWith(':') || suffix.length == 1) return null
+            val portText = suffix.substring(1)
+            if (!portText.all { it.isDigit() }) return null
+            val port = portText.toIntOrNull() ?: return null
+            if (port !in 1..65535) return null
+        }
         hostPort.substring(1, close)
     } else {
+        val colon = hostPort.indexOf(':')
+        if (colon >= 0) {
+            if (hostPort.indexOf(':', colon + 1) >= 0) return null
+            val portText = hostPort.substring(colon + 1)
+            if (!portText.all { it.isDigit() }) return null
+            val port = portText.toIntOrNull() ?: return null
+            if (port !in 1..65535) return null
+        }
         hostPort.substringBefore(':')
     }
     if (host.isBlank()) return null

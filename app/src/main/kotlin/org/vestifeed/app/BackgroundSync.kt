@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import org.vestifeed.db.table.ConfTable
 import org.vestifeed.sync.BackgroundSyncPolicy
 import org.vestifeed.sync.SyncReason
@@ -69,7 +70,14 @@ internal class BackgroundSyncWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext as? App ?: return Result.success()
-        val conf = app.currentConf()
+        val conf = try {
+            app.currentConf()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            println("vesti: background sync could not read the configuration: $t")
+            return Result.retry()
+        }
 
         // The setting (or the account) can change after the work was scheduled;
         // deciding here is what makes turning it off take effect immediately

@@ -82,4 +82,36 @@ class HtmlTextTest {
         assertEquals("word, next", stripHtml("<p>word<strong></strong>, next</p>"))
         assertEquals("foobarbaz", stripHtml("<p>foo<em>bar</em>baz</p>", preserveParagraphs = true))
     }
+
+    @Test
+    fun doubleEncodedMarkupIsStrippedAfterDecoding() {
+        assertEquals("One Two", stripHtml("&lt;p&gt;One&lt;/p&gt;&lt;p&gt;Two&lt;/p&gt;"))
+        assertEquals(
+            "One\n\nTwo",
+            stripHtml("&lt;p&gt;One&lt;/p&gt;&lt;p&gt;Two&lt;/p&gt;", preserveParagraphs = true),
+        )
+        assertEquals(
+            "Hello world",
+            stripHtml("&lt;p&gt;Hello&lt;/p&gt;&lt;script&gt;x&lt;/script&gt; &lt;p&gt;world&lt;/p&gt;"),
+        )
+        assertEquals(
+            "One\n\nTwo",
+            stripHtml("<div>&lt;p&gt;One&lt;/p&gt;&lt;p&gt;Two&lt;/p&gt;</div>", preserveParagraphs = true),
+        )
+    }
+
+    @Test
+    fun escapedInlineTagInProseStaysLiteralText() {
+        assertEquals("Use <b> for bold", stripHtml("<p>Use &lt;b&gt; for bold</p>"))
+    }
+
+    @Test
+    fun attributesWithGreaterThanDoNotLeakText() {
+        assertEquals("Hello world", stripHtml("<p title=\"1 > 0\">Hello</p> <p>world</p>"))
+    }
+
+    @Test
+    fun preserveParagraphsSeparatesTableCells() {
+        assertEquals("A B", stripHtml("<table><tr><td>A</td><td>B</td></tr></table>", preserveParagraphs = true))
+    }
 }
