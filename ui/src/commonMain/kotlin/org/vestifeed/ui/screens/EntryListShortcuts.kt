@@ -6,6 +6,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 
+/** A set of keyboard shortcuts handled above the app bar. */
+internal fun interface KeyShortcutHandler {
+    fun handle(event: KeyEvent): Boolean
+}
+
 /**
  * The topmost-entry actions the entry lists offer to the app-wide key handler.
  *
@@ -15,11 +20,11 @@ import androidx.compose.ui.input.key.type
  * focus sits in the app bar, outside the list, and a list-local key handler
  * would stop receiving keys.
  */
-internal class EntryListShortcuts {
+internal class EntryListShortcuts : KeyShortcutHandler {
     var markTopRead: (() -> Unit)? = null
     var toggleTopBookmark: (() -> Unit)? = null
 
-    fun handle(event: KeyEvent): Boolean = handleKey(event.key, event.type)
+    override fun handle(event: KeyEvent): Boolean = handleKey(event.key, event.type)
 
     /**
      * Runs the action bound to [key] on [type], returning whether the key was

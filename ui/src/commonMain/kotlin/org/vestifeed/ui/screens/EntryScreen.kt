@@ -3,6 +3,7 @@
 package org.vestifeed.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +40,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.vestifeed.db.table.EntryTable
 import org.vestifeed.parser.AtomLinkRel
@@ -76,7 +80,11 @@ import org.vestifeed.ui.resources.previous_match
  * reading use case wants on hosts with a pointer.
  */
 @Composable
-fun EntryScreen(state: AppState, entryId: String) {
+internal fun EntryScreen(
+    state: AppState,
+    entryId: String,
+    shortcuts: EntryReaderShortcuts,
+) {
     var entry by remember { mutableStateOf<EntryTable.Entry?>(null) }
     // Distinguishes "the query has not returned yet" from "the entry is gone"
     // (for example, pruned or deleted on the server while the screen was open).
@@ -118,6 +126,26 @@ fun EntryScreen(state: AppState, entryId: String) {
             displayedEntry?.let { state.db.feed.selectById(it.feedId)?.title }
         } ?: ""
         loaded = true
+    }
+
+    val scope = rememberCoroutineScope()
+    val arrowScrollStep = with(LocalDensity.current) { ArrowScrollStep.toPx() }
+    DisposableEffect(shortcuts, scrollState, scope, arrowScrollStep) {
+        fun pageStep(): Float =
+            (scrollState.viewportSize - arrowScrollStep).coerceAtLeast(arrowScrollStep)
+        shortcuts.scrollUp = {
+            scope.launch { scrollState.animateScrollBy(-arrowScrollStep) }
+        }
+        shortcuts.scrollDown = {
+            scope.launch { scrollState.animateScrollBy(arrowScrollStep) }
+        }
+        shortcuts.pageUp = {
+            scope.launch { scrollState.animateScrollBy(-pageStep()) }
+        }
+        shortcuts.pageDown = {
+            scope.launch { scrollState.animateScrollBy(pageStep()) }
+        }
+        onDispose { shortcuts.clear() }
     }
 
     LaunchedEffect(entryId) {
@@ -368,6 +396,9 @@ fun EntryScreen(state: AppState, entryId: String) {
 
 /** Keep a little space above the scrolled-to match. */
 private const val WithMargin = 24f
+
+/** How far one press of the Up/Down arrow keys scrolls the reader. */
+private val ArrowScrollStep = 64.dp
 
 private val BlockSpacing = 16.dp
 

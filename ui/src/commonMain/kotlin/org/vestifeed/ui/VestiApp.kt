@@ -91,9 +91,11 @@ import org.vestifeed.ui.screens.CuratedCollectionsScreen
 import org.vestifeed.ui.screens.DbStatsScreen
 import org.vestifeed.ui.screens.EntriesScreen
 import org.vestifeed.ui.screens.EntryListShortcuts
+import org.vestifeed.ui.screens.EntryReaderShortcuts
 import org.vestifeed.ui.screens.EntryScreen
 import org.vestifeed.ui.screens.FeedSettingsScreen
 import org.vestifeed.ui.screens.FeedsScreen
+import org.vestifeed.ui.screens.KeyShortcutHandler
 import org.vestifeed.ui.screens.PodcastsScreen
 import org.vestifeed.ui.screens.SearchOverlay
 import org.vestifeed.ui.screens.SettingsScreen
@@ -167,20 +169,24 @@ fun VestiApp(
 
 @Composable
 private fun MainScaffold(state: AppState, screen: Screen) {
-    // The entry-list shortcuts are handled above the app bar. After a click on
-    // the sync button focus sits in the app bar, so a key handler installed on
-    // the list itself would never see the keys again.
+    // The entry-list and reader shortcuts are handled above the app bar. After
+    // a click on the sync or bookmark button focus sits in the app bar, so a
+    // key handler installed on the list or reader itself would never see the
+    // keys again.
     val shortcuts = remember { EntryListShortcuts() }
+    val readerShortcuts = remember { EntryReaderShortcuts() }
     // Search is an overlay rather than a destination: the M3 search view is
     // modal, and opening a result leaves the list (or feed) underneath it.
     var searchOpen by remember { mutableStateOf(false) }
+    // While the search view or the reader's find bar is up its text field owns
+    // the keyboard; the list or reader must not keep a preview handler that
+    // could eat characters or arrow keys from the field.
+    val listShortcutsActive = screen is Screen.Entries && !searchOpen
+    val readerShortcutsActive = screen is Screen.EntryDetail && !state.entrySearchVisible
     EntryShortcutHost(
-        // While the search view is up its own dialog layer owns the keyboard;
-        // the list must not keep a preview handler that could eat Space/S/B
-        // from the query field.
-        active = screen is Screen.Entries && !searchOpen,
+        active = listShortcutsActive || readerShortcutsActive,
         focusKey = screen,
-        shortcuts = shortcuts,
+        shortcuts = if (screen is Screen.EntryDetail) readerShortcuts else shortcuts,
         modifier = Modifier.fillMaxSize(),
     ) {
         Scaffold(
@@ -209,7 +215,7 @@ private fun MainScaffold(state: AppState, screen: Screen) {
             Box(Modifier.padding(padding).fillMaxSize()) {
                 when (screen) {
                     is Screen.Entries -> EntriesScreen(state, screen, shortcuts)
-                    is Screen.EntryDetail -> EntryScreen(state, screen.entryId)
+                    is Screen.EntryDetail -> EntryScreen(state, screen.entryId, readerShortcuts)
                     Screen.Feeds -> FeedsScreen(state)
                     Screen.CuratedFeeds -> CuratedCollectionsScreen(state)
                     is Screen.CuratedCollection -> CuratedCollectionScreen(state, screen.collectionId)
@@ -247,7 +253,7 @@ private fun MainScaffold(state: AppState, screen: Screen) {
 internal fun EntryShortcutHost(
     active: Boolean,
     focusKey: Any?,
-    shortcuts: EntryListShortcuts,
+    shortcuts: KeyShortcutHandler,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
