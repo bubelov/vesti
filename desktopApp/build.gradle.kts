@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.reload.gradle.ComposeHotRun
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -125,3 +126,11 @@ val writeDesktopBuildInfo = tasks.register("writeDesktopBuildInfo") {
 // `srcDir` only takes directories, so the dependency is explicit.
 kotlin.sourceSets.getByName("jvmMain").resources.srcDir(desktopBuildInfoDir)
 tasks.named("jvmProcessResources") { dependsOn(writeDesktopBuildInfo) }
+
+// Compose Hot Reload launches the app with its own JVM, so the hot tasks do not
+// inherit `compose.desktop.application.jvmArgs`. They need the same native
+// access flag as `run`: the rodio audio backend loads JNI natives, and SQLite's
+// bundled driver and Skiko use the FFM API.
+tasks.withType<ComposeHotRun>().configureEach {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+}

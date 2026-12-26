@@ -15,5 +15,4 @@
 # committed (a single APK is ~23 MB).
 /website/releases/
 /.env
-/waydroid.log
 *.jks

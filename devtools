@@ -9,177 +9,15 @@ print_usage() {
 devtools — manage the Vesti dev environment.
 
 Usage:
-  ./devtools run       Run the app. Runs the desktop app by default, or the
-                       Android build in Waydroid with --android, which boots
-                       Waydroid first if it is not already running. The desktop
-                       app runs on the local JVM, so code changes need a restart;
-                       an instance that is already up is stopped first.
+  ./devtools run       Run the desktop app on the local JVM. --hot runs it with
+                       Compose Hot Reload and reloads automatically when source
+                       files change. An instance that is already up is stopped
+                       first. Remaining arguments go to Gradle.
   ./devtools publish   Build the nightly APK and the Linux AppImage and upload
                        them to vestifeed.org. --no-deploy builds without
                        uploading.
 EOF
 }
-
-# START emulator section
-
-# The Android target runs inside Waydroid — a container that boots a full
-# Android system on the host kernel — instead of Google's emulator: no AVD to
-# keep around, no emulator binary, no SDK system images. Waydroid is in Arch's
-# official repositories (`sudo pacman -S waydroid`) and fetches its image once
-# (`sudo waydroid init`). The session is driven through Waydroid's own CLI;
-# the app commands talk to the guest over adb (see the app section).
-emulator_log="waydroid.log"
-
-require_waydroid() {
-  if ! command -v waydroid >/dev/null 2>&1; then
-    echo "Error: waydroid is not installed. Install it with: sudo pacman -S waydroid" >&2
-    return 1
-  fi
-  if waydroid status 2>&1 | grep -q "not initialized"; then
-    echo "Error: Waydroid is not initialized. Initialize it once with: sudo waydroid init" >&2
-    return 1
-  fi
-}
-
-waydroid_session_running() {
-  # `waydroid status` separates the label from the value with a tab.
-  waydroid status 2>/dev/null | grep -qE '^Session:[[:space:]]*RUNNING'
-}
-
-waydroid_container_frozen() {
-  waydroid status 2>/dev/null | grep -qE '^Container:[[:space:]]*FROZEN'
-}
-
-# Waydroid suspends the guest when no app is on screen (suspend_action=freeze),
-# and a frozen guest stops answering adb — device commands would just hang.
-# Showing the full UI unfreezes it (the launcher counts as the active app).
-wake_waydroid() {
-  if waydroid_container_frozen; then
-    waydroid show-full-ui >/dev/null 2>&1 || true
-  fi
-}
-
-# Multi-window (one window per app, managed by the desktop instead of one
-# full-screen Android surface) is a persistent guest property. The guest only
-# reads it when the session starts, so changing it means restarting the session.
-waydroid_multi_window() {
-  waydroid prop get persist.waydroid.multi_windows 2>/dev/null \
-    | tr -d '[:space:]' | grep -qx true
-}
-
-start_waydroid_session() {
-  # Detached: the session manager blocks for as long as the guest runs, so this
-  # returns once Android is up, not when the session ends. Its details go to the
-  # log rather than to Waydroid's own log file, so a failed boot can be read with
-  # the tail below.
-  nohup setsid waydroid --details-to-stdout session start > "$emulator_log" 2>&1 \
-    < /dev/null & disown
-
-  echo "Booting Waydroid (logs: $emulator_log)..."
-  local waited=0
-  while [ "$waited" -lt 240 ]; do
-    if waydroid_session_running; then
-      return 0
-    fi
-    # A session manager that has died — no binder device, the container service
-    # not running — never reaches RUNNING, so stop waiting for it.
-    if ! pgrep -f '[w]aydroid .*session start' >/dev/null 2>&1; then
-      break
-    fi
-    sleep 0.5
-    waited=$((waited + 1))
-  done
-
-  echo "Error: Waydroid did not come up (see $emulator_log):" >&2
-  tail -n 20 "$emulator_log" >&2
-  return 1
-}
-
-stop_waydroid_session() {
-  waydroid session stop >/dev/null 2>&1 || true
-  local waited=0
-  while [ "$waited" -lt 40 ]; do
-    if ! waydroid_session_running; then
-      return 0
-    fi
-    sleep 0.5
-    waited=$((waited + 1))
-  done
-
-  echo "Error: Waydroid did not shut down" >&2
-  return 1
-}
-
-# The session is what the guest's Android system runs under; without it every
-# `waydroid app` command logs "WayDroid session is stopped" and exits 0, so
-# check for it up front instead of after a silent failure.
-require_waydroid_session() {
-  require_waydroid || return 1
-  if ! waydroid_session_running; then
-    echo "Error: the Waydroid session is not running. Boot it with: ./devtools run --android" >&2
-    return 1
-  fi
-}
-
-# `run --android` calls this, so there is no separate command to start
-# Waydroid: the session is a prerequisite of running the app, not a step of its
-# own. Boots it when it is not up, then applies the dev settings.
-ensure_waydroid_session() {
-  require_waydroid || return 1
-
-  local booted=0
-
-  if ! waydroid_session_running; then
-    # Waydroid's guest reaches the host through the Android binder driver. A
-    # kernel without it (or with binderfs left unmounted) can never start the
-    # container, and the failure only shows up as a session that never comes up.
-    if [ ! -e /dev/binder ] && [ ! -d /dev/binderfs ]; then
-      cat >&2 <<'EOF'
-Error: no Android binder device: /dev/binder is missing and /dev/binderfs is
-not mounted.
-
-Waydroid needs the Android binder driver. Either run a kernel that ships it
-(linux-zen), install binder_linux-dkms, or mount binderfs and link its devices
-into /dev. See https://wiki.archlinux.org/title/Waydroid.
-EOF
-      return 1
-    fi
-
-    start_waydroid_session || return 1
-    booted=1
-  fi
-
-  # The image's windowed mode (one window per app) turned out to be fragile —
-  # it regressed to fullscreen tasks and crashed SurfaceFlinger — so the dev
-  # session runs with the whole Android UI in one window instead.
-  if waydroid_multi_window; then
-    echo "Switching Waydroid back to fullscreen mode..."
-    if ! waydroid prop set persist.waydroid.multi_windows false; then
-      echo "Error: could not turn off Waydroid multi-window mode" >&2
-      return 1
-    fi
-    # The guest reads the property when it starts, so the session has to be
-    # restarted for the display to leave freeform mode.
-    stop_waydroid_session || return 1
-    start_waydroid_session || return 1
-    booted=1
-  fi
-
-  # A frozen guest does not answer adb, so wake it, then apply the guest-side
-  # settings (screen stays on, no on-screen keyboard).
-  wake_waydroid
-  if ! configure_guest; then
-    echo "Note: could not apply the Waydroid guest settings (adb unavailable)." >&2
-  fi
-
-  if [ "$booted" -eq 1 ]; then
-    # Puts the guest on screen: the session alone has no visible window. When
-    # the session was already up, leave it where the user left it.
-    waydroid show-full-ui >/dev/null 2>&1 || true
-  fi
-}
-
-# END emulator section
 
 # START appimage section
 
@@ -402,13 +240,9 @@ DESKTOP
 
 # START app section
 
-# The application id, which is also the package the debug build installs into
-# the guest (the release keeps `org.vestifeed`, the nightly `.nightly`).
-app_package="org.vestifeed.debug"
-
-# The SDK is where both the build and adb come from. Gradle finds it only
-# through ANDROID_HOME/ANDROID_SDK_ROOT or `sdk.dir` in local.properties, which
-# is per checkout and gitignored; fall back to the usual per-user install so the
+# The SDK is where the Android build comes from. Gradle finds it only through
+# ANDROID_HOME/ANDROID_SDK_ROOT or `sdk.dir` in local.properties, which is per
+# checkout and gitignored; fall back to the usual per-user install so the
 # Android target works from a plain shell.
 require_android_sdk() {
   local sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -432,116 +266,6 @@ require_android_sdk() {
     echo "Error: adb was not found in $sdk/platform-tools" >&2
     return 1
   fi
-}
-
-# The guest is reached over adb on Waydroid's container network. Waydroid's own
-# `waydroid app install` logs its failures instead of failing (recent images
-# break it outright), so the app commands use adb, whose failures are visible.
-waydroid_device() {
-  require_waydroid_session || return 1
-  require_android_sdk || return 1
-  wake_waydroid
-
-  local ip serial waited=0
-  ip="$(waydroid status 2>/dev/null | sed -n 's/^IP address:[[:space:]]*//p' | head -n1)"
-  if [ -z "$ip" ]; then
-    echo "Error: could not read the Waydroid guest address from: waydroid status" >&2
-    return 1
-  fi
-  serial="$ip:5555"
-
-  # The session reports RUNNING before Android has finished booting, and adb
-  # shows the guest as offline for a moment after a (re)start, so wait for the
-  # guest itself to say it is ready rather than race it.
-  while [ "$waited" -lt 120 ]; do
-    adb connect "$serial" >/dev/null 2>&1 || true
-    if [ "$(timeout 5 adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null \
-        | tr -d '\r[:space:]')" = "1" ]; then
-      echo "$serial"
-      return 0
-    fi
-    sleep 1
-    waited=$((waited + 1))
-  done
-
-  echo "Error: adb cannot reach the Waydroid guest at $serial; accept its debugging prompt in Waydroid" >&2
-  return 1
-}
-
-# Guest-side settings applied on every start:
-# - keep the Android screen on: a sleeping guest hides the app window and lets
-#   Waydroid freeze the container, which adb then cannot talk to;
-# - keep the IME away from focused fields: Waydroid presents the host keyboard as
-#   a hardware keyboard, but the image asks for the virtual keyboard anyway.
-configure_guest() {
-  local serial
-
-  # Called in this shell, not the substitution below: require_android_sdk puts
-  # platform-tools on PATH, which a subshell would not pass back.
-  require_android_sdk || return 1
-  serial="$(waydroid_device)" || return 1
-
-  timeout 15 adb -s "$serial" shell settings put system screen_off_timeout 2147483647 >/dev/null
-  timeout 15 adb -s "$serial" shell settings put secure show_ime_with_hard_keyboard 0 >/dev/null
-}
-
-install_apk() {
-  local apk_path="$1" serial
-
-  serial="$(waydroid_device)" || return 1
-
-  echo "Installing $apk_path in Waydroid..."
-  if ! timeout 180 adb -s "$serial" install -r -t "$apk_path"; then
-    echo "Error: the APK did not install (see the failure above)" >&2
-    return 1
-  fi
-}
-
-# `waydroid app launch` is Waydroid's own launch — it also records the active
-# app for the host — whereas `am start` only updates the activity. The CLI logs
-# a failed launch and still exits 0, so wait for the process instead.
-launch_app() {
-  local serial="$1" pid waited attempt=0
-
-  while [ "$attempt" -lt 3 ]; do
-    echo "Launching $app_package..."
-    waydroid app launch "$app_package"
-
-    waited=0
-    while [ "$waited" -lt 10 ]; do
-      pid="$(timeout 5 adb -s "$serial" shell pidof "$app_package" 2>/dev/null | tr -d '\r[:space:]')"
-      if [ -n "$pid" ]; then
-        return 0
-      fi
-      sleep 0.5
-      waited=$((waited + 1))
-    done
-    attempt=$((attempt + 1))
-  done
-
-  echo "Error: $app_package did not start; see: waydroid log" >&2
-  return 1
-}
-
-cmd_run_android() {
-  local apk_path="./app/build/outputs/apk/debug/app-debug.apk" serial
-
-  require_java || return 1
-  require_android_sdk || return 1
-  ensure_waydroid_session || return 1
-
-  echo "Assembling debug APK..."
-  ./gradlew assembleDebug
-
-  if [ ! -f "$apk_path" ]; then
-    echo "Error: APK not found at $apk_path" >&2
-    return 1
-  fi
-
-  install_apk "$apk_path" || return 1
-
-  serial="$(waydroid_device)" || return 1
-  launch_app "$serial"
 }
 
 # The desktop run is detached (see cmd_run_desktop), so a Gradle wrapper that
@@ -573,7 +297,18 @@ cmd_run_desktop() {
 
   stop_desktop_app
 
-  echo "Launching the desktop app (logs: $log)..."
+  local task=":desktopApp:run"
+  local -a task_args=()
+  if [ "$run_hot" -eq 1 ]; then
+    task=":desktopApp:hotRunJvm"
+    task_args+=(--auto)
+  fi
+
+  if [ "$run_hot" -eq 1 ]; then
+    echo "Launching the desktop app in hot reload mode (logs: $log)..."
+  else
+    echo "Launching the desktop app (logs: $log)..."
+  fi
 
   echo "Waiting for the window to appear (build output: $log)..."
 
@@ -586,7 +321,7 @@ cmd_run_desktop() {
   # `run` runs the app attached.
   (
     echo "vesti: devtools run started at $(date +%H:%M:%S.%3N)"
-    exec ./gradlew :desktopApp:run
+    exec ./gradlew "$task" "${task_args[@]}" "$@"
   ) >> "$log" 2>&1 &
   local pid=$!
 
@@ -654,34 +389,27 @@ stop_desktop_app() {
   done
 }
 
-# Chooses the app target from optional --android/--desktop flags (desktop by
-# default). Both targets run the app plainly; only the desktop one is built and
-# run on the local JVM rather than installed into Waydroid.
-parse_run_target() {
-  run_target="desktop"
+# Collects the run arguments forwarded to Gradle. Prints the run usage and
+# returns 1 when asked for help.
+run_hot=0
+run_args=()
+
+parse_run_args() {
+  run_hot=0
+  run_args=()
   local arg
   for arg in "$@"; do
     case "$arg" in
-      --android) run_target="android" ;;
-      --desktop) run_target="desktop" ;;
-      *) echo "Error: Unknown option: $arg" >&2; print_usage; return 1 ;;
+      --hot) run_hot=1 ;;
+      help|-h|--help) print_usage; return 1 ;;
+      *) run_args+=("$arg") ;;
     esac
   done
 }
 
 cmd_run() {
-  local arg
-  for arg in "$@"; do
-    case "$arg" in
-      help|-h|--help) print_usage; return 0 ;;
-    esac
-  done
-
-  parse_run_target "$@" || return 1
-  case "$run_target" in
-    android) cmd_run_android ;;
-    desktop) cmd_run_desktop ;;
-  esac
+  parse_run_args "$@" || return 0
+  cmd_run_desktop "${run_args[@]}"
 }
 
 cmd_publish() {
@@ -703,8 +431,8 @@ cmd_publish() {
   local remote_dir="root@vestifeed.org:/srv/http/vestifeed.org/releases"
   local url_base="https://vestifeed.org/releases"
 
-  # The nightly is an Android build, so Gradle needs the SDK just like the
-  # Android run does; it is found through the same env/property fallbacks.
+  # The nightly is an Android build, so Gradle needs the SDK; it is found
+  # through the same env/property fallbacks.
   require_android_sdk || return 1
 
   # Stamp the build so the APK, the AppImage and the metadata published beside

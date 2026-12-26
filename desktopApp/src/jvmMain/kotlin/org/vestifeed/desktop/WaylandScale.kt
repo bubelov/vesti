@@ -12,10 +12,10 @@ import kotlinx.serialization.json.jsonPrimitive
  * The UI scale of the Wayland session, or [current] when it cannot be read.
  *
  * Compose Desktop has no native Wayland backend on Linux: it runs on XWayland,
- * and its density comes from AWT, which applies whole-number scales only. At
- * KDE's 275%, the window is therefore laid out at 200%. This reads the scale the
- * compositor is actually configured with so the caller can apply it as the
- * composition's density instead.
+ * and its density comes from AWT, which only handles whole-number scales. At
+ * KDE's 275%, the window is therefore laid out at 200% (or 100%, depending on
+ * the JDK). This reads the scale the compositor is actually configured with so
+ * the caller can apply it as the composition's density instead.
  *
  * Only Wayland sessions are considered: an X11 session has no compositor scale
  * to recover, and the toolkit's own density is all there is.
@@ -24,9 +24,10 @@ internal fun waylandUiScale(current: Float): Float {
     if (!isWaylandSession()) return current
 
     val detected = kscreenScale() ?: waylandInfoScale() ?: return current
-    // Only ever raise: if the toolkit already reports the same or a bigger
-    // factor there is nothing to recover, and shrinking the UI would be wrong.
-    return if (detected > current + 0.01f && detected <= 4f) detected else current
+    // The compositor scale is authoritative: AWT can under-report a fractional
+    // scale (Temurin reports 1.0 at 1.75) or round it up (JBR reports 2.0 at
+    // 1.75), so neither raising nor keeping the toolkit value is always right.
+    return if (detected > 1.01f && detected <= 4f) detected else current
 }
 
 private fun isWaylandSession(): Boolean {
