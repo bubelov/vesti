@@ -9,6 +9,7 @@
     <string name="cancel">Cancelar</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">Token da API</string>
+    <string name="api_token_hint">Crie uma chave de API no Miniflux: Configurações → Chaves de API.</string>
     <string name="news_list_is_empty">A lista de notícias está vazia</string>
     <string name="you_have_no_bookmarks">Você não tem favoritos</string>
     <string name="downloading">Baixando</string>
@@ -101,7 +102,7 @@
     <string name="backend">Backend</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Integrado</string>
-    <string name="miniflux_url">URL do Miniflux</string>
+    <string name="miniflux_url">URL do servidor Miniflux</string>
     <string name="enter_miniflux_server_url">Insira a URL do seu servidor Miniflux</string>
     <string name="enter_miniflux_api_token">Insira seu token da API do Miniflux</string>
     <string name="hide_password">Ocultar senha</string>
@@ -145,7 +146,8 @@
     <string name="language">Idioma</string>
     <string name="system_default">Padrão do sistema</string>
     <string name="update_available">Atualização disponível</string>
-    <string name="update_ready_to_install">O Vesti %1$s está pronto para instalar.</string>
+    <string name="current_build_date">Compilação atual: %1$s</string>
+    <string name="latest_build_date">Compilação mais recente: %1$s</string>
     <string name="update">Atualizar</string>
     <string name="later">Mais tarde</string>
     <string name="could_not_load_curated_feeds">Não foi possível carregar os feeds selecionados</string>

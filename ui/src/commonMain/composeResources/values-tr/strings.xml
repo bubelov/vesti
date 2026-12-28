@@ -9,6 +9,7 @@
     <string name="cancel">İptal</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">API belirteci</string>
+    <string name="api_token_hint">Miniflux'ta bir API anahtarı oluşturun: Ayarlar → API Anahtarları.</string>
     <string name="news_list_is_empty">Haber listesi boş</string>
     <string name="you_have_no_bookmarks">Yer işaretiniz yok</string>
     <string name="downloading">İndiriliyor</string>
@@ -101,7 +102,7 @@
     <string name="backend">Arka uç</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Gömülü</string>
-    <string name="miniflux_url">Miniflux URL'si</string>
+    <string name="miniflux_url">Miniflux sunucu URL'si</string>
     <string name="enter_miniflux_server_url">Miniflux sunucu URL'nizi girin</string>
     <string name="enter_miniflux_api_token">Miniflux API belirtecinizi girin</string>
     <string name="hide_password">Parolayı gizle</string>
@@ -145,7 +146,8 @@
     <string name="language">Dil</string>
     <string name="system_default">Sistem varsayılanı</string>
     <string name="update_available">Güncelleme mevcut</string>
-    <string name="update_ready_to_install">Vesti %1$s yüklemeye hazır.</string>
+    <string name="current_build_date">Geçerli derleme: %1$s</string>
+    <string name="latest_build_date">En son derleme: %1$s</string>
     <string name="update">Güncelle</string>
     <string name="later">Daha sonra</string>
     <string name="could_not_load_curated_feeds">Seçilmiş akışlar yüklenemedi</string>

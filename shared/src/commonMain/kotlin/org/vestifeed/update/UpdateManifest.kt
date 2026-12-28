@@ -25,8 +25,8 @@ data class UpdateManifest(
     /** Absolute URL of the package to download. */
     val apk: String = "",
     /**
-     * The download's SHA-256. Android installs by the APK's signature instead;
-     * the Linux updater verifies this before it replaces the running AppImage.
+     * The download's SHA-256. When published, both the Android updater and the
+     * Linux updater verify it before installing the package.
      */
     val sha256: String = "",
 )

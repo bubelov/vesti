@@ -9,6 +9,7 @@
     <string name="cancel">Zrušit</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">API token</string>
+    <string name="api_token_hint">Vytvořte klíč API v Minifluxu: Nastavení → Klíče API.</string>
     <string name="news_list_is_empty">Seznam novinek je prázdný</string>
     <string name="you_have_no_bookmarks">Nemáte žádné záložky</string>
     <string name="downloading">Stahování</string>
@@ -101,7 +102,7 @@
     <string name="backend">Backend</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Vestavěné</string>
-    <string name="miniflux_url">URL Minifluxu</string>
+    <string name="miniflux_url">URL serveru Miniflux</string>
     <string name="enter_miniflux_server_url">Zadejte URL svého serveru Miniflux</string>
     <string name="enter_miniflux_api_token">Zadejte svůj API token Minifluxu</string>
     <string name="hide_password">Skrýt heslo</string>
@@ -145,7 +146,8 @@
     <string name="language">Jazyk</string>
     <string name="system_default">Výchozí systémové</string>
     <string name="update_available">Je k dispozici aktualizace</string>
-    <string name="update_ready_to_install">Vesti %1$s je připravena k instalaci.</string>
+    <string name="current_build_date">Aktuální sestavení: %1$s</string>
+    <string name="latest_build_date">Nejnovější sestavení: %1$s</string>
     <string name="update">Aktualizovat</string>
     <string name="later">Později</string>
     <string name="could_not_load_curated_feeds">Vybrané kanály se nepodařilo načíst</string>

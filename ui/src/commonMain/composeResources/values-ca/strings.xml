@@ -9,6 +9,7 @@
     <string name="cancel">Cancel·la</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">Token API</string>
+    <string name="api_token_hint">Creeu una clau API a Miniflux: Configuració → Claus API.</string>
     <string name="news_list_is_empty">La llista de notícies és buida</string>
     <string name="you_have_no_bookmarks">No tens cap marcador</string>
     <string name="downloading">S'està baixant</string>
@@ -101,7 +102,7 @@
     <string name="backend">Backend</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Integrat</string>
-    <string name="miniflux_url">URL de Miniflux</string>
+    <string name="miniflux_url">URL del servidor Miniflux</string>
     <string name="enter_miniflux_server_url">Introdueix l'URL del teu servidor Miniflux</string>
     <string name="enter_miniflux_api_token">Introdueix el token API de Miniflux</string>
     <string name="hide_password">Amaga la contrasenya</string>
@@ -145,7 +146,8 @@
     <string name="language">Idioma</string>
     <string name="system_default">Predeterminat del sistema</string>
     <string name="update_available">Actualització disponible</string>
-    <string name="update_ready_to_install">Vesti %1$s està a punt per instal·lar-se.</string>
+    <string name="current_build_date">Compilació actual: %1$s</string>
+    <string name="latest_build_date">Compilació més recent: %1$s</string>
     <string name="update">Actualitza</string>
     <string name="later">Més tard</string>
     <string name="could_not_load_curated_feeds">No s'han pogut carregar les fonts seleccionades</string>

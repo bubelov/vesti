@@ -59,10 +59,11 @@ class UpdateStatusTest {
     @Test
     fun parsesManifestJson() {
         val parsed = parseUpdateManifest(
-            """{"versionCode":24,"versionName":"0.4.3","buildTime":1728600000000,"apk":"https://x/y.apk","extra":1}""",
+            """{"versionCode":24,"versionName":"0.4.3","buildTime":1728600000000,"sha256":"abc123","apk":"https://x/y.apk","extra":1}""",
         )
         assertEquals(24, parsed?.versionCode)
         assertEquals(1728600000000L, parsed?.buildTime)
+        assertEquals("abc123", parsed?.sha256)
         assertEquals("https://x/y.apk", parsed?.apk)
     }
 

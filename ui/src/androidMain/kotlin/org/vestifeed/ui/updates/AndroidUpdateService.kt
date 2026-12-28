@@ -94,8 +94,15 @@ class AndroidUpdateService(
                 onProgress,
                 reuseExisting = false,
                 userAgent = userAgent.ifBlank { "Vesti" },
+                expectedSha256 = manifest.sha256,
             )?.let(::File)
-        } ?: return UpdateInstallResult.Failed("Could not download the update")
+        } ?: return UpdateInstallResult.Failed(
+            if (manifest.sha256.isBlank()) {
+                "Could not download the update"
+            } else {
+                "Could not download the update or verify its checksum"
+            },
+        )
 
         return launchInstaller(apk)
     }

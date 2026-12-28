@@ -9,6 +9,7 @@
     <string name="cancel">Άκυρο</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">Διακριτικό API</string>
+    <string name="api_token_hint">Δημιουργήστε ένα κλειδί API στο Miniflux: Ρυθμίσεις → Κλειδιά API.</string>
     <string name="news_list_is_empty">Η λίστα ειδήσεων είναι κενή</string>
     <string name="you_have_no_bookmarks">Δεν έχετε σελιδοδείκτες</string>
     <string name="downloading">Λήψη</string>
@@ -101,7 +102,7 @@
     <string name="backend">Backend</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Ενσωματωμένο</string>
-    <string name="miniflux_url">Διεύθυνση URL Miniflux</string>
+    <string name="miniflux_url">Διεύθυνση URL διακομιστή Miniflux</string>
     <string name="enter_miniflux_server_url">Εισαγάγετε τη διεύθυνση URL του διακομιστή Miniflux</string>
     <string name="enter_miniflux_api_token">Εισαγάγετε το διακριτικό API του Miniflux</string>
     <string name="hide_password">Απόκρυψη κωδικού πρόσβασης</string>
@@ -145,7 +146,8 @@
     <string name="language">Γλώσσα</string>
     <string name="system_default">Προεπιλογή συστήματος</string>
     <string name="update_available">Διαθέσιμη ενημέρωση</string>
-    <string name="update_ready_to_install">Το Vesti %1$s είναι έτοιμο για εγκατάσταση.</string>
+    <string name="current_build_date">Τρέχουσα έκδοση: %1$s</string>
+    <string name="latest_build_date">Νεότερη έκδοση: %1$s</string>
     <string name="update">Ενημέρωση</string>
     <string name="later">Αργότερα</string>
     <string name="could_not_load_curated_feeds">Δεν ήταν δυνατή η φόρτωση των επιλεγμένων ροών</string>

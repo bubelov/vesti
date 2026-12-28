@@ -17,6 +17,18 @@ import kotlin.time.Instant
  */
 interface MinifluxApi {
 
+    // ---- Auth --------------------------------------------------------------
+
+    /**
+     * Verifies that the server is reachable and accepts the configured
+     * credentials by reading the authenticated user. This is deliberately
+     * separate from the sync endpoints so sign-in does not fetch the feed
+     * list just to validate a token.
+     *
+     * <https://miniflux.app/docs/api.html#endpoint-me>
+     */
+    suspend fun validateCredentials()
+
     // ---- Feeds -------------------------------------------------------------
     // https://miniflux.app/docs/api.html#endpoint-get-feeds
 

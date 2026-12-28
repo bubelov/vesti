@@ -9,6 +9,7 @@
     <string name="cancel">Mégsem</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">API token</string>
+    <string name="api_token_hint">Hozzon létre API-kulcsot a Minifluxban: Beállítások → API-kulcsok.</string>
     <string name="news_list_is_empty">A hírlista üres</string>
     <string name="you_have_no_bookmarks">Nincsenek könyvjelzői</string>
     <string name="downloading">Letöltés folyamatban</string>
@@ -101,7 +102,7 @@
     <string name="backend">Háttérrendszer</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Beépített</string>
-    <string name="miniflux_url">Miniflux URL</string>
+    <string name="miniflux_url">Miniflux-kiszolgáló URL</string>
     <string name="enter_miniflux_server_url">Adja meg a Miniflux-kiszolgáló URL-címét</string>
     <string name="enter_miniflux_api_token">Adja meg a Miniflux API-tokenjét</string>
     <string name="hide_password">Jelszó elrejtése</string>
@@ -145,7 +146,8 @@
     <string name="language">Nyelv</string>
     <string name="system_default">Rendszer alapértelmezett</string>
     <string name="update_available">Frissítés érhető el</string>
-    <string name="update_ready_to_install">A Vesti %1$s telepítésre kész.</string>
+    <string name="current_build_date">Jelenlegi build: %1$s</string>
+    <string name="latest_build_date">Legújabb build: %1$s</string>
     <string name="update">Frissítés</string>
     <string name="later">Később</string>
     <string name="could_not_load_curated_feeds">Nem sikerült betölteni a válogatott hírfolyamokat</string>

@@ -10,6 +10,7 @@ import java.net.URL
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.vestifeed.ui.playback.PlaybackSession
@@ -133,7 +134,8 @@ private fun audioFileName(url: String): String {
  * on failure). When [reuseExisting] is set, an existing non-empty file is
  * reused; otherwise it is always re-downloaded (an update must not serve a
  * stale APK). Downloads land in a `.part` file first so a failed attempt never
- * poisons the cache.
+ * poisons the cache. When [expectedSha256] is non-blank, the download must
+ * match it before the file is moved into place.
  */
 internal fun downloadToFile(
     url: String,
@@ -141,6 +143,7 @@ internal fun downloadToFile(
     onProgress: (Double?) -> Unit,
     reuseExisting: Boolean = true,
     userAgent: String = "Vesti",
+    expectedSha256: String? = null,
 ): String? {
     if (reuseExisting && file.exists() && file.length() > 0) {
         onProgress(1.0)
@@ -153,6 +156,8 @@ internal fun downloadToFile(
         Files.createTempFile(parent.toPath(), ".${targetFile.name}.", ".part").toFile()
     }.getOrNull() ?: return null
     return runCatching {
+        val expectedHash = expectedSha256?.takeIf { it.isNotBlank() }
+        val digest = expectedHash?.let { MessageDigest.getInstance("SHA-256") }
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -170,6 +175,7 @@ internal fun downloadToFile(
                         val n = input.read(buffer)
                         if (n < 0) break
                         output.write(buffer, 0, n)
+                        digest?.update(buffer, 0, n)
                         read += n
                         onProgress(total?.let { read.toDouble() / it })
                     }
@@ -177,6 +183,12 @@ internal fun downloadToFile(
             }
         } finally {
             connection.disconnect()
+        }
+        if (expectedHash != null) {
+            val actual = digest!!.digest().joinToString("") { byte -> "%02x".format(byte) }
+            check(actual.equals(expectedHash, ignoreCase = true)) {
+                "The downloaded APK does not match its published checksum"
+            }
         }
         try {
             Files.move(

@@ -9,6 +9,7 @@
     <string name="cancel">Отмена</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">API токен</string>
+    <string name="api_token_hint">Создайте API-ключ в Miniflux: Настройки → API-ключи.</string>
     <string name="news_list_is_empty">Новостей нет</string>
     <string name="you_have_no_bookmarks">У вас нет закладок</string>
     <string name="downloading">Скачивание</string>
@@ -101,7 +102,7 @@
     <string name="backend">Бэкенд</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Встроенный</string>
-    <string name="miniflux_url">URL Miniflux</string>
+    <string name="miniflux_url">URL сервера Miniflux</string>
     <string name="enter_miniflux_server_url">Введите URL вашего сервера Miniflux</string>
     <string name="enter_miniflux_api_token">Введите ваш API-токен Miniflux</string>
     <string name="hide_password">Скрыть пароль</string>
@@ -145,7 +146,8 @@
     <string name="language">Язык</string>
     <string name="system_default">Системный по умолчанию</string>
     <string name="update_available">Доступно обновление</string>
-    <string name="update_ready_to_install">Vesti %1$s готово к установке.</string>
+    <string name="current_build_date">Текущая сборка: %1$s</string>
+    <string name="latest_build_date">Последняя сборка: %1$s</string>
     <string name="update">Обновить</string>
     <string name="later">Позже</string>
     <string name="could_not_load_curated_feeds">Не удалось загрузить подборки лент</string>

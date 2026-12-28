@@ -523,6 +523,9 @@ class AppState(
     /** The running build's label for the settings row, or null without a channel. */
     val currentVersionLabel: String? get() = updates?.currentVersionLabel
 
+    /** The running build's time, or null without an update channel. */
+    val currentBuildTime: Long? get() = updates?.currentBuildTime
+
     /**
      * A newer build the check found, shown as the update prompt. Null when
      * there is nothing to offer or the user dismissed it.

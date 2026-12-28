@@ -33,9 +33,10 @@ The deploy:
    - `app/build/outputs/apk/release/app-release.apk`
    - `app/build/updates/android-update-metadata.json`, written by
      `:app:writeUpdateManifest` from the same `versionCode`, `versionName`,
-     `buildTime` and fixed APK URL:
+     `buildTime`, packaged APK's SHA-256 and fixed APK URL:
      ```json
      {"versionCode":24,"versionName":"0.4.3","buildTime":1790000000000,
+      "sha256":"8bb4ca7565f3278e2d8c0ea1e12a41c858a7f4170d0058d109d5f9532483f516",
       "apk":"https://vestifeed.org/builds/vesti.apk"}
      ```
 5. Reads the version back from the generated metadata (so the published files
@@ -65,8 +66,9 @@ so debug builds hide the update UI.
   `android-update-metadata.json` and parses the flat shape with
   `parseUpdateManifest()` in
   `shared/src/commonMain/kotlin/org/vestifeed/update/UpdateManifest.kt`
-  (`versionCode`, `versionName`, `buildTime`, `apk`; Android ignores the
-  optional `sha256` field because the OS verifies the APK signature instead).
+  (`versionCode`, `versionName`, `buildTime`, `sha256`, `apk`). The SHA-256 is
+  checked during download when present; the system package installer still
+  verifies the APK signature during installation.
 - The running build's `versionCode`/`versionName` come from
   `PackageManager`; `currentBuildTime` is `BuildConfig.BUILD_TIME`, computed from
   `-PvestiBuildTime` (default `0`). The settings label is
@@ -90,8 +92,10 @@ When the user accepts the prompt, `AndroidUpdateService.install()`:
    again.
 2. Always re-downloads the APK to `cacheDir/updates/vesti-update.apk` (never
    reuses a cached file, so a stale build cannot be installed). The shared
-   `downloadToFile()` writes a temporary `.part` file and atomically moves it
-   into place, reporting progress.
+   `downloadToFile()` writes a temporary `.part` file, verifies the published
+   SHA-256 when the manifest carries one, and only then atomically moves it into
+   place. A checksum mismatch aborts the update and leaves the running build
+   untouched.
 3. Exposes the APK through the `FileProvider` authority
    `${applicationId}.updates` (`org.vestifeed.updates`), whose
    `res/xml/update_file_paths.xml` exposes only `cache-path` `updates/`, and

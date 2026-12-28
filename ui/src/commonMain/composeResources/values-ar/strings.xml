@@ -9,6 +9,7 @@
     <string name="cancel">إلغاء</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">رمز API</string>
+    <string name="api_token_hint">أنشئ مفتاح API في Miniflux: الإعدادات → مفاتيح API.</string>
     <string name="news_list_is_empty">قائمة الأخبار فارغة</string>
     <string name="you_have_no_bookmarks">ليس لديك أي علامات مرجعية</string>
     <string name="downloading">جارٍ التنزيل</string>
@@ -101,7 +102,7 @@
     <string name="backend">الواجهة الخلفية</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">مدمج</string>
-    <string name="miniflux_url">عنوان URL لـ Miniflux</string>
+    <string name="miniflux_url">عنوان URL لخادم Miniflux</string>
     <string name="enter_miniflux_server_url">أدخل عنوان URL لخادم Miniflux</string>
     <string name="enter_miniflux_api_token">أدخل رمز API الخاص بـ Miniflux</string>
     <string name="hide_password">إخفاء كلمة المرور</string>
@@ -145,7 +146,8 @@
     <string name="language">اللغة</string>
     <string name="system_default">افتراضي النظام</string>
     <string name="update_available">يتوفر تحديث</string>
-    <string name="update_ready_to_install">Vesti %1$s جاهز للتثبيت.</string>
+    <string name="current_build_date">الإصدار الحالي: %1$s</string>
+    <string name="latest_build_date">أحدث إصدار: %1$s</string>
     <string name="update">تحديث</string>
     <string name="later">لاحقًا</string>
     <string name="could_not_load_curated_feeds">تعذّر تحميل الخلاصات المختارة</string>

@@ -9,6 +9,7 @@
     <string name="cancel">انصراف</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">توکن API</string>
+    <string name="api_token_hint">یک کلید API در Miniflux بسازید: تنظیمات → کلیدهای API.</string>
     <string name="news_list_is_empty">فهرست خبرها خالی است</string>
     <string name="you_have_no_bookmarks">هیچ نشانکی ندارید</string>
     <string name="downloading">در حال بارگیری</string>
@@ -101,7 +102,7 @@
     <string name="backend">بک‌اند</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">درون‌ساخت</string>
-    <string name="miniflux_url">نشانی Miniflux</string>
+    <string name="miniflux_url">نشانی سرور Miniflux</string>
     <string name="enter_miniflux_server_url">نشانی سرور Miniflux خود را وارد کنید</string>
     <string name="enter_miniflux_api_token">توکن API Miniflux خود را وارد کنید</string>
     <string name="hide_password">پنهان کردن گذرواژه</string>
@@ -145,7 +146,8 @@
     <string name="language">زبان</string>
     <string name="system_default">پیش‌فرض سیستم</string>
     <string name="update_available">به‌روزرسانی موجود است</string>
-    <string name="update_ready_to_install">Vesti %1$s آماده نصب است.</string>
+    <string name="current_build_date">ساخت فعلی: %1$s</string>
+    <string name="latest_build_date">آخرین ساخت: %1$s</string>
     <string name="update">به‌روزرسانی</string>
     <string name="later">بعداً</string>
     <string name="could_not_load_curated_feeds">بارگذاری خوراک‌های برگزیده ممکن نشد</string>

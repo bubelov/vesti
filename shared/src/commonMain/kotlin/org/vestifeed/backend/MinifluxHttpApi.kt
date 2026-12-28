@@ -56,6 +56,15 @@ class MinifluxHttpApi(
     private fun unexpectedStatus(status: Int) =
         IOException("unexpected response code $status")
 
+    // ---- Auth --------------------------------------------------------------
+
+    override suspend fun validateCredentials() {
+        // https://miniflux.app/docs/api.html#endpoint-me
+        val res = client.get(endpoint("me"))
+        if (res.status.value != 200) throw unexpectedStatus(res.status.value)
+        res.bodyAsText()
+    }
+
     // ---- Feeds -------------------------------------------------------------
 
     override suspend fun getFeeds(): List<MinifluxFeed> {

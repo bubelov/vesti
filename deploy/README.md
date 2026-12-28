@@ -40,8 +40,8 @@ self-update channel:
   updates only its own entry, preserving the other platform. The metadata is
   uploaded last so it never points at a partially uploaded package.
 - The Android APK also gets `android-update-metadata.json`, the flat manifest
-  read by the app's self-update channel for version code, build time and APK
-  URL.
+  read by the app's self-update channel for version code, build time, APK URL
+  and SHA-256 checksum.
 - The proxy, Caddy config and systemd unit used by the web app live in
   [`web/`](web/). Linux and Android have no server-side config files; their
   packaging and updater code are in `devtools`, the Gradle build files and the

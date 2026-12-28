@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -130,6 +131,10 @@ dependencies {
  */
 tasks.register("writeUpdateManifest") {
     val outputFile = layout.buildDirectory.file("updates/android-update-metadata.json")
+    val apkFile = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+    // The checksum has to describe the packaged, signed APK, so the task waits
+    // for packageRelease (also run by assembleRelease) before hashing it.
+    dependsOn("packageRelease")
     outputs.file(outputFile)
     val versionCode = android.defaultConfig.versionCode ?: 1
     val versionName = android.defaultConfig.versionName ?: ""
@@ -139,12 +144,19 @@ tasks.register("writeUpdateManifest") {
     inputs.property("versionCode", versionCode)
     inputs.property("versionName", versionName)
     inputs.property("buildTime", buildTimeValue)
+    inputs.file(apkFile)
     doLast {
+        val apk = apkFile.get().asFile
+        if (!apk.isFile) error("Android APK not found at $apk")
+        val sha256 = MessageDigest.getInstance("SHA-256")
+            .digest(apk.readBytes())
+            .joinToString("") { byte -> "%02x".format(byte) }
         val file = outputFile.get().asFile
         file.parentFile.mkdirs()
         file.writeText(
             "{\"versionCode\":$versionCode,\"versionName\":\"$versionName\"," +
                 "\"buildTime\":$buildTimeValue," +
+                "\"sha256\":\"$sha256\"," +
                 "\"apk\":\"https://vestifeed.org/builds/vesti.apk\"}"
         )
     }

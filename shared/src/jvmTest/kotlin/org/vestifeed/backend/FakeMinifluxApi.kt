@@ -9,6 +9,8 @@ import kotlin.time.Instant
  */
 internal open class FakeMinifluxApi : MinifluxApi {
 
+    override suspend fun validateCredentials(): Unit = notStubbed("validateCredentials")
+
     override suspend fun getFeeds(): List<MinifluxFeed> = notStubbed("getFeeds")
 
     override suspend fun addFeed(feedUrl: String, categoryId: Long?): MinifluxFeed =

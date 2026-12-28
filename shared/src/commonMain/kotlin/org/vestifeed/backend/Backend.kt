@@ -76,6 +76,8 @@ private fun minifluxApiBaseUrl(serverUrl: String): Url =
 /**
  * Checks a Miniflux server URL and token without persisting them.
  *
+ * Uses `GET /v1/me` rather than a feed request: it verifies the server and
+ * token without downloading data the first sync is about to fetch anyway.
  * Sign-in must not write credentials to [ConfTable] before the server accepts
  * them: a rejected attempt would otherwise become the stored session, and the
  * next launch would boot into the main UI with syncs that can only fail. The
@@ -85,10 +87,10 @@ suspend fun validateMinifluxCredentials(
     minifluxUrl: String,
     minifluxToken: String,
     userAgent: String = "",
-): List<MinifluxFeed> {
+) {
     val client = minifluxHttpClient(token = minifluxToken, userAgent = userAgent)
-    return try {
-        MinifluxHttpApi(client, minifluxApiBaseUrl(minifluxUrl)).getFeeds()
+    try {
+        MinifluxHttpApi(client, minifluxApiBaseUrl(minifluxUrl)).validateCredentials()
     } finally {
         client.close()
     }

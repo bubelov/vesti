@@ -78,6 +78,7 @@ import org.vestifeed.ui.icons.MaterialSymbol
 import org.vestifeed.ui.icons.MaterialSymbols
 import org.vestifeed.ui.resources.Res
 import org.vestifeed.ui.resources.api_token
+import org.vestifeed.ui.resources.api_token_hint
 import org.vestifeed.ui.resources.auth_tagline
 import org.vestifeed.ui.resources.backend
 import org.vestifeed.ui.resources.continue_label
@@ -446,10 +447,16 @@ private fun AuthForm(
                 state = form.tokenField,
                 label = { Text(stringResource(Res.string.api_token)) },
                 isError = tokenError,
-                supportingText = if (tokenError) {
-                    { Text(stringResource(Res.string.enter_miniflux_api_token)) }
-                } else {
-                    null
+                supportingText = {
+                    Text(
+                        stringResource(
+                            if (tokenError) {
+                                Res.string.enter_miniflux_api_token
+                            } else {
+                                Res.string.api_token_hint
+                            },
+                        ),
+                    )
                 },
                 textObfuscationMode = if (form.tokenVisible) {
                     TextObfuscationMode.Visible

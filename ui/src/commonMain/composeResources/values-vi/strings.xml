@@ -9,6 +9,7 @@
     <string name="cancel">Hủy</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">Token API</string>
+    <string name="api_token_hint">Tạo khóa API trong Miniflux: Cài đặt → Khóa API.</string>
     <string name="news_list_is_empty">Danh sách tin tức trống</string>
     <string name="you_have_no_bookmarks">Bạn không có dấu trang nào</string>
     <string name="downloading">Đang tải xuống</string>
@@ -101,7 +102,7 @@
     <string name="backend">Phần phụ trợ</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Tích hợp</string>
-    <string name="miniflux_url">URL Miniflux</string>
+    <string name="miniflux_url">URL máy chủ Miniflux</string>
     <string name="enter_miniflux_server_url">Nhập URL máy chủ Miniflux của bạn</string>
     <string name="enter_miniflux_api_token">Nhập token API Miniflux của bạn</string>
     <string name="hide_password">Ẩn mật khẩu</string>
@@ -145,7 +146,8 @@
     <string name="language">Ngôn ngữ</string>
     <string name="system_default">Mặc định hệ thống</string>
     <string name="update_available">Có bản cập nhật</string>
-    <string name="update_ready_to_install">Vesti %1$s đã sẵn sàng để cài đặt.</string>
+    <string name="current_build_date">Bản dựng hiện tại: %1$s</string>
+    <string name="latest_build_date">Bản dựng mới nhất: %1$s</string>
     <string name="update">Cập nhật</string>
     <string name="later">Để sau</string>
     <string name="could_not_load_curated_feeds">Không thể tải nguồn cấp tuyển chọn</string>

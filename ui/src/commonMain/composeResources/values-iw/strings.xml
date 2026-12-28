@@ -9,6 +9,7 @@
     <string name="cancel">ביטול</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">אסימון API</string>
+    <string name="api_token_hint">צרו מפתח API ב-Miniflux: הגדרות → מפתחות API.</string>
     <string name="news_list_is_empty">רשימת החדשות ריקה</string>
     <string name="you_have_no_bookmarks">אין לך סימניות</string>
     <string name="downloading">מוריד</string>
@@ -101,7 +102,7 @@
     <string name="backend">מנוע</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">מובנה</string>
-    <string name="miniflux_url">כתובת Miniflux</string>
+    <string name="miniflux_url">כתובת שרת Miniflux</string>
     <string name="enter_miniflux_server_url">הזינו את כתובת שרת ה-Miniflux שלכם</string>
     <string name="enter_miniflux_api_token">הזינו את אסימון ה-API של Miniflux שלכם</string>
     <string name="hide_password">הסתרת הסיסמה</string>
@@ -145,7 +146,8 @@
     <string name="language">שפה</string>
     <string name="system_default">ברירת המחדל של המערכת</string>
     <string name="update_available">עדכון זמין</string>
-    <string name="update_ready_to_install">Vesti %1$s מוכן להתקנה.</string>
+    <string name="current_build_date">גרסה נוכחית: %1$s</string>
+    <string name="latest_build_date">הגרסה האחרונה: %1$s</string>
     <string name="update">עדכון</string>
     <string name="later">מאוחר יותר</string>
     <string name="could_not_load_curated_feeds">לא ניתן לטעון את הפידים הנבחרים</string>

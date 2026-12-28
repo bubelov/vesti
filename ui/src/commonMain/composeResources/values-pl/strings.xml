@@ -9,6 +9,7 @@
     <string name="cancel">Anuluj</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">Token API</string>
+    <string name="api_token_hint">Utwórz klucz API w Miniflux: Ustawienia → Klucze API.</string>
     <string name="news_list_is_empty">Lista wiadomości jest pusta</string>
     <string name="you_have_no_bookmarks">Nie masz zakładek</string>
     <string name="downloading">Pobieranie</string>
@@ -101,7 +102,7 @@
     <string name="backend">Backend</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Wbudowany</string>
-    <string name="miniflux_url">URL Miniflux</string>
+    <string name="miniflux_url">URL serwera Miniflux</string>
     <string name="enter_miniflux_server_url">Wpisz URL swojego serwera Miniflux</string>
     <string name="enter_miniflux_api_token">Wpisz swój token API Miniflux</string>
     <string name="hide_password">Ukryj hasło</string>
@@ -145,7 +146,8 @@
     <string name="language">Język</string>
     <string name="system_default">Domyślne systemowe</string>
     <string name="update_available">Dostępna aktualizacja</string>
-    <string name="update_ready_to_install">Vesti %1$s jest gotowe do instalacji.</string>
+    <string name="current_build_date">Bieżąca kompilacja: %1$s</string>
+    <string name="latest_build_date">Najnowsza kompilacja: %1$s</string>
     <string name="update">Aktualizuj</string>
     <string name="later">Później</string>
     <string name="could_not_load_curated_feeds">Nie udało się wczytać polecanych kanałów</string>

@@ -9,6 +9,7 @@
     <string name="cancel">Откажи</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">API токен</string>
+    <string name="api_token_hint">Направите API кључ у Miniflux: Подешавања → API кључеви.</string>
     <string name="news_list_is_empty">Листа вести је празна</string>
     <string name="you_have_no_bookmarks">Немате ниједан обележивач</string>
     <string name="downloading">Преузимање</string>
@@ -101,7 +102,7 @@
     <string name="backend">Бекенд</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Уграђено</string>
-    <string name="miniflux_url">Адреса Miniflux</string>
+    <string name="miniflux_url">Адреса Miniflux сервера</string>
     <string name="enter_miniflux_server_url">Унесите URL вашег Miniflux сервера</string>
     <string name="enter_miniflux_api_token">Унесите ваш Miniflux API токен</string>
     <string name="hide_password">Сакриј лозинку</string>
@@ -145,7 +146,8 @@
     <string name="language">Језик</string>
     <string name="system_default">Системски подразумевано</string>
     <string name="update_available">Доступно ажурирање</string>
-    <string name="update_ready_to_install">Vesti %1$s је спреман за инсталацију.</string>
+    <string name="current_build_date">Актуелна израда: %1$s</string>
+    <string name="latest_build_date">Најновија израда: %1$s</string>
     <string name="update">Ажурирај</string>
     <string name="later">Касније</string>
     <string name="could_not_load_curated_feeds">Није могуће учитати одабране изворе</string>

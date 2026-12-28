@@ -9,6 +9,7 @@
     <string name="cancel">Anulează</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">Token API</string>
+    <string name="api_token_hint">Creați o cheie API în Miniflux: Setări → Chei API.</string>
     <string name="news_list_is_empty">Lista de știri este goală</string>
     <string name="you_have_no_bookmarks">Nu ai niciun marcaj</string>
     <string name="downloading">Se descarcă</string>
@@ -101,7 +102,7 @@
     <string name="backend">Backend</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Încorporat</string>
-    <string name="miniflux_url">URL Miniflux</string>
+    <string name="miniflux_url">URL server Miniflux</string>
     <string name="enter_miniflux_server_url">Introdu adresa URL a serverului Miniflux</string>
     <string name="enter_miniflux_api_token">Introdu tokenul API Miniflux</string>
     <string name="hide_password">Ascunde parola</string>
@@ -145,7 +146,8 @@
     <string name="language">Limbă</string>
     <string name="system_default">Implicit de sistem</string>
     <string name="update_available">Actualizare disponibilă</string>
-    <string name="update_ready_to_install">Vesti %1$s este gata de instalare.</string>
+    <string name="current_build_date">Compilare curentă: %1$s</string>
+    <string name="latest_build_date">Cea mai recentă compilare: %1$s</string>
     <string name="update">Actualizează</string>
     <string name="later">Mai târziu</string>
     <string name="could_not_load_curated_feeds">Nu s-au putut încărca fluxurile recomandate</string>

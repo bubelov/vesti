@@ -9,6 +9,7 @@
     <string name="cancel">Annuler</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">Jeton API</string>
+    <string name="api_token_hint">Créez une clé API dans Miniflux : Paramètres → Clés API.</string>
     <string name="news_list_is_empty">La liste des actualités est vide</string>
     <string name="you_have_no_bookmarks">Vous n’avez aucun article épinglé</string>
     <string name="downloading">Téléchargement</string>
@@ -101,7 +102,7 @@
     <string name="backend">Moteur</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Intégré</string>
-    <string name="miniflux_url">URL Miniflux</string>
+    <string name="miniflux_url">URL du serveur Miniflux</string>
     <string name="enter_miniflux_server_url">Saisissez l’URL de votre serveur Miniflux</string>
     <string name="enter_miniflux_api_token">Saisissez votre jeton d’API Miniflux</string>
     <string name="hide_password">Masquer le mot de passe</string>
@@ -145,7 +146,8 @@
     <string name="language">Langue</string>
     <string name="system_default">Valeur par défaut du système</string>
     <string name="update_available">Mise à jour disponible</string>
-    <string name="update_ready_to_install">Vesti %1$s est prêt à être installé.</string>
+    <string name="current_build_date">Version actuelle : %1$s</string>
+    <string name="latest_build_date">Dernière version : %1$s</string>
     <string name="update">Mettre à jour</string>
     <string name="later">Plus tard</string>
     <string name="could_not_load_curated_feeds">Impossible de charger les flux sélectionnés</string>

@@ -39,6 +39,25 @@ class MinifluxHttpApiTest {
     private fun api(client: HttpClient = HttpClient(CIO)) =
         MinifluxHttpApi(client = client, baseUrl = server.url("/v1/").toString().toUrl())
 
+    // ---- Auth --------------------------------------------------------------
+
+    @Test
+    fun validateCredentialsUsesTheMeEndpointWithTheToken() = runBlocking {
+        server.enqueue(jsonResponse("""{"id": 1, "username": "admin"}"""))
+
+        validateMinifluxCredentials(
+            minifluxUrl = server.url("/").toString(),
+            minifluxToken = "secret-token",
+            userAgent = "vesti-test",
+        )
+
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/v1/me", request.target)
+        assertEquals("secret-token", request.headers["X-Auth-Token"])
+        assertEquals(1, server.requestCount)
+    }
+
     // ---- Feeds -------------------------------------------------------------
 
     @Test

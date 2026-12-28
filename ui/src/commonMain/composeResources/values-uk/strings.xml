@@ -9,6 +9,7 @@
     <string name="cancel">Скасувати</string>
     <string name="server_url_hint">https://example.com</string>
     <string name="api_token">API-токен</string>
+    <string name="api_token_hint">Створіть API-ключ у Miniflux: Налаштування → API-ключі.</string>
     <string name="news_list_is_empty">Список новин порожній</string>
     <string name="you_have_no_bookmarks">У вас немає закладок</string>
     <string name="downloading">Завантаження</string>
@@ -101,7 +102,7 @@
     <string name="backend">Бекенд</string>
     <string name="miniflux">Miniflux</string>
     <string name="embedded">Вбудований</string>
-    <string name="miniflux_url">URL Miniflux</string>
+    <string name="miniflux_url">URL сервера Miniflux</string>
     <string name="enter_miniflux_server_url">Введіть URL вашого сервера Miniflux</string>
     <string name="enter_miniflux_api_token">Введіть ваш API-токен Miniflux</string>
     <string name="hide_password">Сховати пароль</string>
@@ -145,7 +146,8 @@
     <string name="language">Мова</string>
     <string name="system_default">Як у системі</string>
     <string name="update_available">Доступне оновлення</string>
-    <string name="update_ready_to_install">Vesti %1$s готова до встановлення.</string>
+    <string name="current_build_date">Поточна збірка: %1$s</string>
+    <string name="latest_build_date">Остання збірка: %1$s</string>
     <string name="update">Оновити</string>
     <string name="later">Пізніше</string>
     <string name="could_not_load_curated_feeds">Не вдалося завантажити дібрані стрічки</string>
