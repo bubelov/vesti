@@ -111,7 +111,7 @@ class DatabaseLifecycleTest {
     }
 
     /**
-     * A nightly that migrated the schema to a newer version must not be opened
+     * A build that migrated the schema to a newer version must not be opened
      * by an older build, which would run statements against columns and tables
      * it does not know.
      */

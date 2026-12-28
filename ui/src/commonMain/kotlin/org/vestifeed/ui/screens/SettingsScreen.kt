@@ -259,7 +259,7 @@ fun SettingsScreen(state: AppState) {
                 )
             }
 
-            // Only hosts that can install their own updates (Android nightlies)
+            // Only hosts that can install their own updates (Android releases)
             // have a version to report or a channel to check.
             if (state.supportsUpdates) {
                 SettingsSection(stringResource(Res.string.about)) {

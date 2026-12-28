@@ -33,9 +33,9 @@ class DesktopUpdateServiceTest {
         server.createContext("/metadata.json") { exchange ->
             val body = """
                 {
-                  "android-beta": {
+                  "android": {
                     "code": 9, "name": "9.9.9", "buildTime": 9,
-                    "sha256": "nope", "url": "https://example.test/beta.apk"
+                    "sha256": "nope", "url": "https://vestifeed.org/builds/vesti.apk"
                   },
                   "appimage-beta": {
                     "code": 3, "name": "0.2.0", "buildTime": 1700000000000,

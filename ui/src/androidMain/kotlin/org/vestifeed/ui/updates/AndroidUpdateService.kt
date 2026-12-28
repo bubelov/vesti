@@ -19,8 +19,8 @@ import org.vestifeed.update.parseUpdateManifest
 
 /**
  * The Android self-update channel: it reads a manifest published next to the
- * nightly APK and, when it describes a newer build, downloads it and hands it
- * to the system package installer.
+ * APK and, when it describes a newer build, downloads it and hands it to the
+ * system package installer.
  *
  * The app is side-loaded, so there is no store to push an update; this is the
  * only way an installed build learns about a newer one. Installing an APK

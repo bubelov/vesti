@@ -40,10 +40,10 @@ jobs:
             sdkmanager="$(command -v sdkmanager)"
           fi
           yes | "$sdkmanager" --licenses > /dev/null
-          # Keep in step with the compileSdk in shared/build.gradle.kts and
-          # ui/build.gradle.kts (release 37, minor level 1) and the build-tools
-          # the Android Gradle Plugin expects.
-          "$sdkmanager" --install "platforms;android-37.1" "build-tools;37.0.0"
+          # Keep in step with the compileSdk in app/, shared/ and ui/
+          # (release 37, minor level 2) and the build-tools the Android Gradle
+          # Plugin expects.
+          "$sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
 

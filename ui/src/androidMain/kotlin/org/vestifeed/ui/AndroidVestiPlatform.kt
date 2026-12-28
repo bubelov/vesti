@@ -25,9 +25,9 @@ class AndroidVestiPlatform(
 ) : VestiPlatform {
 
     /**
-     * Enabled only for the channels that publish an update manifest (the
-     * nightly). A build without one — debug, release — reports no channel so
-     * the update check stays hidden.
+     * Enabled for release builds that publish an update manifest. A build
+     * without one — debug — reports no channel so the update check stays
+     * hidden.
      */
     override val updates: UpdateService? =
         updateManifestUrl.takeIf { it.isNotBlank() }?.let {

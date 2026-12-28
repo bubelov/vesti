@@ -1,7 +1,7 @@
 # Linux desktop deployment
 
 The Linux release is a single-file x86_64 AppImage published at
-**https://vestifeed.org/releases/vesti-beta.AppImage**. Its build and packaging
+**https://vestifeed.org/builds/vesti-beta.AppImage**. Its build and packaging
 logic lives in `build_desktop_appimage()` and `cmd_deploy()` in
 [`../../devtools`](../../devtools), with the application package configured by
 [`desktopApp/build.gradle.kts`](../../desktopApp/build.gradle.kts). The updater
@@ -38,14 +38,14 @@ The deploy:
 4. Reads `versionCode`/`versionName` from the packaged build info, computes the
    AppImage's SHA-256 and updates the `appimage-beta` entry in
    `metadata.json` (`code`, `name`, `buildTime`, `sha256`, `url` pointing at
-   `https://vestifeed.org/releases/vesti-beta.AppImage`), preserving the
-   `android-beta` entry.
+   `https://vestifeed.org/builds/vesti-beta.AppImage`), preserving the
+   `android` entry.
 5. Uploads `vesti-beta.AppImage` (mode 755) and then `metadata.json` to
-   `root@vestifeed.org:/srv/http/vestifeed.org/releases`. Metadata goes last so
+   `root@vestifeed.org:/srv/http/vestifeed.org/builds`. Metadata goes last so
    an updater never sees an entry whose download is only partially uploaded.
 
 The landing page at `https://vestifeed.org` links to
-`releases/vesti-beta.AppImage`.
+`builds/vesti-beta.AppImage`.
 
 ## Self-update
 
@@ -56,7 +56,7 @@ development runs hide the update UI.
 
 ### Check
 
-- The channel is `https://vestifeed.org/releases/metadata.json`, parsed by
+- The channel is `https://vestifeed.org/builds/metadata.json`, parsed by
   `parseBuildMetadata(text, "appimage-beta")` in
   `shared/src/commonMain/kotlin/org/vestifeed/update/UpdateManifest.kt`.
 - `DesktopBuildInfo` reads the packaged `desktop-build.properties` for the

@@ -5,7 +5,7 @@ import org.vestifeed.json.vestiJson
 
 /**
  * The build published at an update channel's manifest URL, e.g.
- * `https://vestifeed.org/releases/vesti-nightly.json`. `devtools deploy`
+ * `https://vestifeed.org/builds/android-update-metadata.json`. `devtools deploy`
  * uploads it next to the APK, so an installed build can discover a newer one
  * without downloading it first.
  *
@@ -19,7 +19,7 @@ data class UpdateManifest(
     val versionName: String = "",
     /**
      * Build time in epoch milliseconds. The tie-breaker within one version
-     * code, which a nightly keeps at the release's value.
+     * code, which a rebuild keeps at the release's value.
      */
     val buildTime: Long = 0L,
     /** Absolute URL of the package to download. */
@@ -43,7 +43,7 @@ fun parseUpdateManifest(text: String): UpdateManifest? =
 const val APPIMAGE_BETA_ID = "appimage-beta"
 
 /**
- * One entry of `releases/metadata.json`, the file `devtools deploy` writes
+ * One entry of `builds/metadata.json`, the file `devtools deploy` writes
  * beside the packages: a dictionary keyed by build id, one entry per platform
  * and package format, so the entries cannot collide.
  */

@@ -29,11 +29,11 @@ val keystoreProperties = Properties().apply {
 val keystorePath = keystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }
 
 /*
- * When this build was made, in epoch milliseconds, used by the nightly update
- * check to tell one nightly from the next (they share a version code). The
- * deploy passes an explicit `-PvestiBuildTime=…` so the APK and the manifest it
- * publishes agree; other builds leave it at 0, which never looks newer than a
- * published nightly.
+ * When this build was made, in epoch milliseconds, used by the Android update
+ * check to tell one build from the next when the version code stays the same.
+ * The deploy passes an explicit `-PvestiBuildTime=…` so the APK and the metadata
+ * it publishes agree; other builds leave it at 0, which never looks newer than
+ * a published build.
  */
 val buildTime: Long = (findProperty("vestiBuildTime") as String?)?.toLongOrNull() ?: 0L
 
@@ -41,7 +41,7 @@ android {
     namespace = "org.vestifeed"
 
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
@@ -78,11 +78,6 @@ android {
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt")
             )
-        }
-
-        create("nightly") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".nightly"
         }
     }
 
@@ -128,13 +123,13 @@ dependencies {
 }
 
 /**
- * Writes the update manifest the nightly's update check reads. `devtools
+ * Writes the Android update metadata the app's update check reads. `devtools
  * deploy --android` uploads it next to the APK on the server.
- * Kept in Gradle so the version code, name and build time in the manifest are
+ * Kept in Gradle so the version code, name and build time in the metadata are
  * exactly the ones baked into the APK.
  */
 tasks.register("writeUpdateManifest") {
-    val outputFile = layout.buildDirectory.file("updates/vesti-nightly.json")
+    val outputFile = layout.buildDirectory.file("updates/android-update-metadata.json")
     outputs.file(outputFile)
     val versionCode = android.defaultConfig.versionCode ?: 1
     val versionName = android.defaultConfig.versionName ?: ""
@@ -150,7 +145,7 @@ tasks.register("writeUpdateManifest") {
         file.writeText(
             "{\"versionCode\":$versionCode,\"versionName\":\"$versionName\"," +
                 "\"buildTime\":$buildTimeValue," +
-                "\"apk\":\"https://vestifeed.org/releases/vesti-beta.apk\"}"
+                "\"apk\":\"https://vestifeed.org/builds/vesti.apk\"}"
         )
     }
 }

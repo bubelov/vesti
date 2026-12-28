@@ -225,7 +225,7 @@ class DesktopUpdateService(
 
     companion object {
         /** Where the published metadata lives; one entry per package format. */
-        const val UPDATE_METADATA_URL = "https://vestifeed.org/releases/metadata.json"
+        const val UPDATE_METADATA_URL = "https://vestifeed.org/builds/metadata.json"
 
         /** The key [dismiss] writes, and [isDismissed] reads. */
         private const val DISMISSED_KEY = "dismissedBuildTime"

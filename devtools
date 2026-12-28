@@ -14,9 +14,9 @@ Usage:
                        files change. An instance that is already up is stopped
                        first. Remaining arguments go to Gradle.
   ./devtools deploy    Build and deploy release packages for the named
-                       platforms: --linux, --android and/or --web. At least
-                       one platform is required. --no-deploy builds without
-                       uploading.
+                       platforms: --linux, --android, --webapp and/or
+                       --website. At least one platform is required.
+                       --no-deploy builds without uploading.
 EOF
 }
 
@@ -27,8 +27,9 @@ Usage: ./devtools deploy <platform>...
 Build and deploy release packages for the named platforms. At least one platform
 is required:
   --linux            The Linux AppImage
-  --android          The nightly APK and update manifest
-  --web              The wasm web app (app.vestifeed.org)
+  --android          The Android APK and update metadata
+  --webapp           The wasm web app (app.vestifeed.org)
+  --website          The static website (vestifeed.org)
 
 Options:
   --no-deploy        Build without uploading
@@ -429,32 +430,36 @@ cmd_run() {
   cmd_run_desktop "${run_args[@]}"
 }
 
-# The platforms `deploy` can publish, each selectable on its own: the Linux
-# AppImage (--linux), the nightly APK and update manifest (--android), and the
-# wasm web app (--web). At least one has to be named.
+# The targets `deploy` can publish, each selectable on its own: the Linux
+# AppImage (--linux), the Android APK and update metadata (--android), the wasm
+# web app (--webapp), and the static website (--website). At least one has to be
+# named.
 deploy_linux=""
 deploy_android=""
-deploy_web=""
+deploy_webapp=""
+deploy_website=""
 deploy_upload=1
 
 parse_deploy_platforms() {
   deploy_linux=""
   deploy_android=""
-  deploy_web=""
+  deploy_webapp=""
+  deploy_website=""
   deploy_upload=1
   local arg
   for arg in "$@"; do
     case "$arg" in
       --linux) deploy_linux=1 ;;
       --android) deploy_android=1 ;;
-      --web) deploy_web=1 ;;
+      --webapp) deploy_webapp=1 ;;
+      --website) deploy_website=1 ;;
       --no-deploy) deploy_upload=0 ;;
       help|-h|--help) print_usage_deploy; return 2 ;;
       *) echo "Error: Unknown deploy parameter: $arg" >&2; print_usage_deploy; return 1 ;;
     esac
   done
-  if [ -z "$deploy_linux$deploy_android$deploy_web" ]; then
-    echo "Error: deploy needs at least one platform: --linux, --android or --web." >&2
+  if [ -z "$deploy_linux$deploy_android$deploy_webapp$deploy_website" ]; then
+    echo "Error: deploy needs at least one platform: --linux, --android, --webapp or --website." >&2
     print_usage_deploy
     return 1
   fi
@@ -548,21 +553,39 @@ deploy_web_site() {
   echo "Deployed https://app.vestifeed.org/"
 }
 
+# Syncs the static landing site to vestifeed.org. The builds/ directory is
+# excluded: release packages and metadata are uploaded there by the --android
+# and --linux deploys, so a website sync must neither overwrite nor delete them.
+deploy_website_site() {
+  local website_src="website"
+  if [ ! -f "$website_src/index.html" ]; then
+    echo "Error: the website has no $website_src/index.html" >&2
+    return 1
+  fi
+
+  local website_host="vesti"
+  local website_dir="/srv/http/vestifeed.org/"
+
+  echo "Deploying the website to vestifeed.org..."
+  rsync -avz --delete --exclude '/builds/' "$website_src/" "$website_host:$website_dir"
+  echo "Deployed https://vestifeed.org/"
+}
+
 cmd_deploy() {
   local parse_status=0
   parse_deploy_platforms "$@" || parse_status=$?
   if [ "$parse_status" -eq 2 ]; then return 0; fi
   if [ "$parse_status" -ne 0 ]; then return "$parse_status"; fi
 
-  local apk_path="./app/build/outputs/apk/nightly/app-nightly.apk"
-  local manifest_src="./app/build/updates/vesti-nightly.json"
+  local apk_path="./app/build/outputs/apk/release/app-release.apk"
+  local manifest_src="./app/build/updates/android-update-metadata.json"
   local appimage_out="desktopApp/build/compose/appimage/vesti-beta.AppImage"
   local metadata_out="desktopApp/build/compose/metadata.json"
   local release_host="root@vestifeed.org"
-  local release_dir="/srv/http/vestifeed.org/releases"
-  local url_base="https://vestifeed.org/releases"
+  local release_dir="/srv/http/vestifeed.org/builds"
+  local url_base="https://vestifeed.org/builds"
 
-  # The nightly is an Android build, so Gradle needs the SDK; it is found
+  # The Android APK is built with Gradle, so the SDK is needed; it is found
   # through the same env/property fallbacks. Other platform deploys do not.
   if [ -n "$deploy_android" ]; then
     require_android_sdk || return 1
@@ -576,33 +599,35 @@ cmd_deploy() {
 
   local -a gradle_tasks=()
   if [ -n "$deploy_android" ]; then
-    gradle_tasks+=(assembleNightly :app:writeUpdateManifest)
+    gradle_tasks+=(assembleRelease :app:writeUpdateManifest)
   fi
   if [ -n "$deploy_linux" ]; then
     gradle_tasks+=(:desktopApp:createDistributable)
   fi
-  if [ -n "$deploy_web" ]; then
+  if [ -n "$deploy_webapp" ]; then
     gradle_tasks+=(:webApp:wasmJsBrowserDistribution)
   fi
 
-  echo "Building: ${gradle_tasks[*]}..."
-  ./gradlew "${gradle_tasks[@]}" -PvestiBuildTime="$build_time"
+  if [ "${#gradle_tasks[@]}" -gt 0 ]; then
+    echo "Building: ${gradle_tasks[*]}..."
+    ./gradlew "${gradle_tasks[@]}" -PvestiBuildTime="$build_time"
+  fi
 
   local version_code="" version_name=""
   local apk_sha256="" appimage_sha256=""
 
   if [ -n "$deploy_android" ]; then
     if [ ! -f "$apk_path" ]; then
-      echo "Error: nightly APK not found at $apk_path" >&2
+      echo "Error: Android APK not found at $apk_path" >&2
       return 1
     fi
     if [ ! -f "$manifest_src" ]; then
-      echo "Error: update manifest not found at $manifest_src" >&2
+      echo "Error: Android update metadata not found at $manifest_src" >&2
       return 1
     fi
-    # The version is read back from the manifest the APK build wrote, so the
-    # metadata describes exactly that APK; copying the numbers by hand would
-    # let the two drift.
+    # The version is read back from the metadata the APK build wrote, so the
+    # published metadata describes exactly that APK; copying the numbers by
+    # hand would let the two drift.
     version_code="$(sed -n 's/.*"versionCode":\([0-9]*\).*/\1/p' "$manifest_src" | head -n1)"
     version_name="$(sed -n 's/.*"versionName":"\([^"]*\)".*/\1/p' "$manifest_src" | head -n1)"
     if [ -z "$version_code" ] || [ -z "$version_name" ]; then
@@ -650,8 +675,8 @@ cmd_deploy() {
       echo '{}' > "$metadata_out"
     fi
     if [ -n "$deploy_android" ]; then
-      write_metadata_entry "$metadata_out" "android-beta" \
-        "$version_code" "$version_name" "$build_time" "$apk_sha256" "$url_base/vesti-beta.apk"
+      write_metadata_entry "$metadata_out" "android" \
+        "$version_code" "$version_name" "$build_time" "$apk_sha256" "$url_base/vesti.apk"
     fi
     if [ -n "$deploy_linux" ]; then
       write_metadata_entry "$metadata_out" "appimage-beta" \
@@ -662,32 +687,38 @@ cmd_deploy() {
   if [ "$deploy_upload" -eq 0 ]; then
     if [ -n "$deploy_android$deploy_linux" ]; then
       echo "Built the selected packages (not deployed); metadata at $metadata_out."
-    else
+    elif [ -n "$deploy_webapp" ]; then
       echo "Built the selected packages (not deployed)."
+    else
+      echo "Nothing to build for the website; skipped upload (--no-deploy)."
     fi
     return 0
   fi
 
-  if [ -n "$deploy_web" ]; then
+  if [ -n "$deploy_webapp" ]; then
     deploy_web_site || return 1
   fi
 
   if [ -n "$deploy_android$deploy_linux" ]; then
     echo "Uploading the packages and metadata to vestifeed.org..."
+    ssh "$release_host" "mkdir -p '$release_dir'"
     # Renamed on the way out: the local build outputs carry Gradle's names, but
-    # the download links point at vesti-beta.apk and vesti-beta.AppImage. The
-    # manifest keeps the vesti-nightly.json name: it is baked into every
-    # installed nightly, so moving it would strand them.
+    # the download links point at vesti.apk, vesti-beta.AppImage and
+    # android-update-metadata.json.
     # The metadata goes last: installed builds fetch it before a download, so
     # it must never name a file that is only half there.
     if [ -n "$deploy_android" ]; then
-      rsync -avz "$apk_path" "$release_host:$release_dir/vesti-beta.apk"
-      rsync -avz "$manifest_src" "$release_host:$release_dir/vesti-nightly.json"
+      rsync -avz "$apk_path" "$release_host:$release_dir/vesti.apk"
+      rsync -avz "$manifest_src" "$release_host:$release_dir/android-update-metadata.json"
     fi
     if [ -n "$deploy_linux" ]; then
       rsync -avz --chmod=F755 "$appimage_out" "$release_host:$release_dir/vesti-beta.AppImage"
     fi
     rsync -avz "$metadata_out" "$release_host:$release_dir/metadata.json"
+  fi
+
+  if [ -n "$deploy_website" ]; then
+    deploy_website_site || return 1
   fi
 }
 

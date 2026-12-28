@@ -10,9 +10,9 @@
 .externalNativeBuild
 .cxx
 /crowdin.properties
-# Published release artifacts (APKs and the nightly manifest) are rsynced to
-# the server by ./devtools deploy; they are not sources and must not be
-# committed (a single APK is ~23 MB).
-/website/releases/
+# Published build artifacts (APKs and update metadata) are rsynced to the
+# server by ./devtools deploy; they are not sources and must not be committed
+# (a single APK is ~23 MB).
+/website/builds/
 /.env
 *.jks

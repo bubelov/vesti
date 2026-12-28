@@ -1,13 +1,13 @@
 # Android deployment
 
-The side-loaded Android build is the **nightly** APK (`org.vestifeed.nightly`),
-published at **https://vestifeed.org/releases/vesti-beta.apk** together with the
-update manifest **https://vestifeed.org/releases/vesti-nightly.json**.
+The Android release APK (`org.vestifeed`) is published at
+**https://vestifeed.org/builds/vesti.apk** together with its update metadata at
+**https://vestifeed.org/builds/android-update-metadata.json**.
 
 Build and publish logic lives in `cmd_deploy()` in
-[`../../devtools`](../../devtools), with the Android variant, signing config and
-manifest generator in [`app/build.gradle.kts`](../../app/build.gradle.kts). The
-updater lives in
+[`../../devtools`](../../devtools), with the signing config and metadata
+generator in [`app/build.gradle.kts`](../../app/build.gradle.kts). The updater
+lives in
 [`AndroidUpdateService.kt`](../../ui/src/androidMain/kotlin/org/vestifeed/ui/updates/AndroidUpdateService.kt).
 
 ## Deploying
@@ -21,50 +21,49 @@ The deploy:
 
 1. Requires the Android SDK, found through `ANDROID_HOME`/`ANDROID_SDK_ROOT`,
    `sdk.dir` in `local.properties`, or `~/Android/Sdk`.
-2. Runs `assembleNightly :app:writeUpdateManifest` with
+2. Runs `assembleRelease :app:writeUpdateManifest` with
    `-PvestiBuildTime=<epoch ms>`.
-3. The `nightly` build type inherits `release` (R8 minify and resource
-   shrinking), appends `.nightly` to the application id and uses the
-   `release` signing config. Signing credentials come from the gitignored
-   `local.properties`: `storeFile` (relative to the repository root; the
-   keystore itself is gitignored), `storePassword`, `keyAlias` and optionally
-   `keyPassword` (falls back to `storePassword`). Nightly-only resources name
-   the app "Vesti Nightly".
+3. The `release` build type enables R8 minification and resource shrinking and
+   uses the `release` signing config. Signing credentials come from the
+   gitignored `local.properties`: `storeFile` (relative to the repository
+   root; the keystore itself is gitignored), `storePassword`, `keyAlias` and
+   optionally `keyPassword` (falls back to `storePassword`). The app is named
+   "Vesti" with application id `org.vestifeed`.
 4. Produces:
-   - `app/build/outputs/apk/nightly/app-nightly.apk`
-   - `app/build/updates/vesti-nightly.json`, written by
+   - `app/build/outputs/apk/release/app-release.apk`
+   - `app/build/updates/android-update-metadata.json`, written by
      `:app:writeUpdateManifest` from the same `versionCode`, `versionName`,
      `buildTime` and fixed APK URL:
      ```json
      {"versionCode":24,"versionName":"0.4.3","buildTime":1790000000000,
-      "apk":"https://vestifeed.org/releases/vesti-beta.apk"}
+      "apk":"https://vestifeed.org/builds/vesti.apk"}
      ```
-5. Reads the version back from the generated manifest (so the published
-   metadata cannot drift from the APK), computes the APK SHA-256 and updates the
-   `android-beta` entry in `metadata.json` (`code`, `name`, `buildTime`,
-   `sha256`, `url` pointing at `vesti-beta.apk`), preserving `appimage-beta`.
-6. Uploads the APK renamed to `vesti-beta.apk`, uploads the manifest unchanged
-   as `vesti-nightly.json` (the filename is baked into installed builds), and
-   uploads `metadata.json` last, to
-   `root@vestifeed.org:/srv/http/vestifeed.org/releases`.
+5. Reads the version back from the generated metadata (so the published files
+   cannot drift from the APK), computes the APK SHA-256 and updates the
+   `android` entry in `metadata.json` (`code`, `name`, `buildTime`, `sha256`,
+   `url` pointing at `vesti.apk`), preserving `appimage-beta`.
+6. Uploads the APK renamed to `vesti.apk`, uploads `android-update-metadata.json`
+   unchanged, and uploads `metadata.json` last, to
+   `root@vestifeed.org:/srv/http/vestifeed.org/builds`.
 
-The release variant (`org.vestifeed`) is distributed through its store listing
-(`fastlane/` holds the store metadata) and does not use this self-update
-channel. The `.nightly` suffix lets the nightly install alongside the release.
+The website links `builds/vesti.apk` from its Android download button. The
+`fastlane/` directory holds store metadata for the release variant; the same
+release APK is used for direct download.
 
 ## Self-update
 
-Only the nightly self-updates. `App.updateManifestUrl` in
+`App.updateManifestUrl` in
 `app/src/main/kotlin/org/vestifeed/app/App.kt` is
-`https://vestifeed.org/releases/vesti-nightly.json` when
-`BuildConfig.APPLICATION_ID` ends in `.nightly`, and empty for debug/release.
+`https://vestifeed.org/builds/android-update-metadata.json` for release builds
+with application id `org.vestifeed`, and empty for debug builds (`org.vestifeed.debug`).
 `AndroidVestiPlatform` creates `AndroidUpdateService` only when that URL is set,
-so other builds hide the update UI.
+so debug builds hide the update UI.
 
 ### Check
 
-- `AndroidUpdateService.fetchLatest()` downloads `vesti-nightly.json` and
-  parses the flat shape with `parseUpdateManifest()` in
+- `AndroidUpdateService.fetchLatest()` downloads
+  `android-update-metadata.json` and parses the flat shape with
+  `parseUpdateManifest()` in
   `shared/src/commonMain/kotlin/org/vestifeed/update/UpdateManifest.kt`
   (`versionCode`, `versionName`, `buildTime`, `apk`; Android ignores the
   optional `sha256` field because the OS verifies the APK signature instead).
@@ -72,9 +71,9 @@ so other builds hide the update UI.
   `PackageManager`; `currentBuildTime` is `BuildConfig.BUILD_TIME`, computed from
   `-PvestiBuildTime` (default `0`). The settings label is
   `versionName (yyyy-MM-dd HH:mm)` in UTC.
-- The same `evaluateUpdate()` rule applies: higher `versionCode` wins, and
-  within the same `versionCode` (nightlies share the release version code) a
-  later `buildTime` wins.
+- `evaluateUpdate()` treats a build as newer when `versionCode` is higher, or
+  when `versionCode` is equal and `buildTime` is later. The build-time
+  tie-breaker lets a rebuilt APK at the same version reach users.
 - The check runs automatically once on app connect and manually from
   Settings → About → "Check for updates", which also shows the current version.
   Dismissed updates are remembered per build time in the
@@ -94,7 +93,7 @@ When the user accepts the prompt, `AndroidUpdateService.install()`:
    `downloadToFile()` writes a temporary `.part` file and atomically moves it
    into place, reporting progress.
 3. Exposes the APK through the `FileProvider` authority
-   `${applicationId}.updates` (`org.vestifeed.nightly.updates`), whose
+   `${applicationId}.updates` (`org.vestifeed.updates`), whose
    `res/xml/update_file_paths.xml` exposes only `cache-path` `updates/`, and
    starts `ACTION_VIEW` for `application/vnd.android.package-archive` with
    `FLAG_GRANT_READ_URI_PERMISSION` and `FLAG_ACTIVITY_NEW_TASK`. The system

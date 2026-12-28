@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- The nightly self-updates by handing a downloaded APK to the system
+    <!-- The app self-updates by handing a downloaded APK to the system
          installer; the user must still grant "install unknown apps" for it. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

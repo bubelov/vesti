@@ -20,7 +20,7 @@ the bundle itself is built by `webApp/build.gradle.kts` and post-processed by
 Deploy the app with:
 
 ```bash
-./devtools deploy --web
+./devtools deploy --webapp
 ```
 
 The command:
@@ -41,7 +41,7 @@ The command:
    `s-maxage=300` window can still load the files it references without a manual
    pull-zone purge.
 
-Use `--web --no-deploy` to build the bundle without touching the server.
+Use `--webapp --no-deploy` to build the bundle without touching the server.
 
 The site config serves `origin.app.vestifeed.org`, reverse-proxies `/proxy*` to
 the proxy service and negotiates zstd/gzip compression. The proxy only relays

@@ -12,9 +12,9 @@ kotlin {
 
     android {
         namespace = "org.vestifeed.ui"
-        // Compose Multiplatform 1.14 requires compileSdk 37.1.
+        // Compose Multiplatform 1.14 requires compileSdk 37.2.
         compileSdk {
-            version = release(37) { minorApiLevel = 1 }
+            version = release(37) { minorApiLevel = 2 }
         }
         minSdk = 33
 

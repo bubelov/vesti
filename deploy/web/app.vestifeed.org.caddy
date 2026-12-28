@@ -1,4 +1,4 @@
-# Installed as /etc/caddy/conf.d/app.vestifeed.org by `./devtools deploy --web`,
+# Installed as /etc/caddy/conf.d/app.vestifeed.org by `./devtools deploy --webapp`,
 # which validates it and rolls back to the previous copy when Caddy rejects it.
 #
 # This is the origin behind the BunnyCDN pull zone for app.vestifeed.org; the

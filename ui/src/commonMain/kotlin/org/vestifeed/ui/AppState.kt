@@ -517,7 +517,7 @@ class AppState(
      */
     private val updates: UpdateService? = platform.updates
 
-    /** Whether this host can install its own updates (Android nightlies). */
+    /** Whether this host can install its own updates (Android releases). */
     val supportsUpdates: Boolean get() = updates != null
 
     /** The running build's label for the settings row, or null without a channel. */
@@ -673,7 +673,7 @@ class AppState(
         if (conf.isConfigured && conf.syncOnStartup) {
             sync.runInBackground(SyncReason.Startup)
         }
-        // Ask the update channel whether a newer nightly has been rolled out.
+        // Ask the update channel whether a newer build has been rolled out.
         // It is a no-op on hosts with no channel.
         checkForUpdates()
     }

@@ -13,9 +13,9 @@ sealed interface UpdateStatus {
 /**
  * Decides whether [manifest] describes a build newer than the running one.
  *
- * A higher version code always wins. Within the same version code — a nightly
+ * A higher version code always wins. Within the same version code — a rebuild
  * keeps the release's [UpdateManifest.versionCode] — a later build time does.
- * That is what lets a nightly notice the next nightly rolled out under it.
+ * That is what lets a rebuilt APK notice the next rollout under it.
  */
 fun evaluateUpdate(
     currentVersionCode: Int,

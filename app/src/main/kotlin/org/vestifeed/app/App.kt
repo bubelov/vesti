@@ -25,13 +25,13 @@ class App : Application() {
     internal val userAgent = "Vesti/${BuildConfig.VERSION_NAME} (Android)"
 
     /**
-     * The update manifest this build checks, or "" when it does not
-     * self-update. Only the nightly is published on the website; the release
-     * reaches users through its store listing.
+     * The update metadata this build checks, or "" when it does not
+     * self-update. The release APK is published on the website; debug builds
+     * stay off the update channel.
      */
     internal val updateManifestUrl: String =
-        if (BuildConfig.APPLICATION_ID.endsWith(".nightly")) {
-            "https://vestifeed.org/releases/vesti-nightly.json"
+        if (BuildConfig.APPLICATION_ID == "org.vestifeed") {
+            "https://vestifeed.org/builds/android-update-metadata.json"
         } else {
             ""
         }
