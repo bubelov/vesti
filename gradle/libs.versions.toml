@@ -8,7 +8,7 @@ agp = "9.5.3"
 kotlin = "2.5.0"
 # Compose Multiplatform
 # https://github.com/JetBrains/compose-multiplatform/releases
-compose-plugin = "1.13.0"
+compose-plugin = "1.14.0-alpha01"
 # Multiplatform back handling; the modern replacement for ui-backhandler's
 # deprecated BackHandler.
 # https://developer.android.com/jetpack/androidx/releases/navigationevent
@@ -16,7 +16,7 @@ navigationevent = "1.1.0"
 # Material3 used to have its own release train; since 1.13 it ships in step
 # with the Compose plugin, so the two versions stay equal.
 # https://github.com/JetBrains/compose-multiplatform/releases
-compose-material3 = "1.13.0"
+compose-material3 = "1.14.0-alpha01"
 # Enables suspending functions
 # https://github.com/Kotlin/kotlinx.coroutines/releases
 coroutines = "1.11.0"

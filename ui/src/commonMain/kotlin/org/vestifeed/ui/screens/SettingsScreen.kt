@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,7 +30,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -44,16 +47,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 import org.vestifeed.db.table.ConfTable
 import org.vestifeed.ui.AppState
@@ -431,7 +434,7 @@ private const val ApiKeySaveDelayMillis = 600L
  */
 @Composable
 private fun ApiKeySetting(key: String, onKeyChange: (String) -> Unit) {
-    var text by remember { mutableStateOf(key) }
+    val field = remember { TextFieldState(key) }
     // The value last handed to the caller, so the field does not read its own
     // write back as a new edit and save again forever.
     var saved by remember { mutableStateOf(key) }
@@ -442,33 +445,33 @@ private fun ApiKeySetting(key: String, onKeyChange: (String) -> Unit) {
     LaunchedEffect(key) {
         if (key != saved) {
             saved = key
-            text = key
+            field.setTextAndPlaceCursorAtEnd(key)
         }
     }
-    LaunchedEffect(text) {
-        val next = text.trim()
-        if (next == saved) return@LaunchedEffect
-        delay(ApiKeySaveDelayMillis)
-        saved = next
-        onKeyChange(next)
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }
+            .collectLatest { text ->
+                val next = text.trim()
+                if (next == saved) return@collectLatest
+                delay(ApiKeySaveDelayMillis)
+                saved = next
+                onKeyChange(next)
+            }
     }
     // Leaving the screen before the debounce fires must not discard the key.
-    val latestText by rememberUpdatedState(text)
     val latestSaved by rememberUpdatedState(saved)
     DisposableEffect(Unit) {
         onDispose {
-            val next = latestText.trim()
+            val next = field.text.toString().trim()
             if (next != latestSaved) onKeyChange(next)
         }
     }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
+        OutlinedSecureTextField(
+            state = field,
             label = { Text(stringResource(Res.string.deepseek_api_key)) },
             placeholder = { Text(stringResource(Res.string.deepseek_api_key_hint)) },
-            singleLine = true,
             leadingIcon = {
                 MaterialSymbol(
                     glyph = MaterialSymbols.Memory,
@@ -476,10 +479,10 @@ private fun ApiKeySetting(key: String, onKeyChange: (String) -> Unit) {
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
-            visualTransformation = if (visible) {
-                VisualTransformation.None
+            textObfuscationMode = if (visible) {
+                TextObfuscationMode.Visible
             } else {
-                PasswordVisualTransformation()
+                TextObfuscationMode.Hidden
             },
             trailingIcon = {
                 IconButton(onClick = { visible = !visible }) {

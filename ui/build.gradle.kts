@@ -12,7 +12,7 @@ kotlin {
 
     android {
         namespace = "org.vestifeed.ui"
-        // Compose Multiplatform 1.13 requires compileSdk 37.1.
+        // Compose Multiplatform 1.14 requires compileSdk 37.1.
         compileSdk {
             version = release(37) { minorApiLevel = 1 }
         }
@@ -81,8 +81,8 @@ compose.resources {
 
 compose {
     dependencyCompatibility {
-        // Coil 3.6.3 is built against skiko 0.150.1 while Compose 1.13 resolves
-        // 0.156.1, and Coil has no release for the newer skiko yet. The skew is
+        // Coil 3.6.3 is built against skiko 0.150.1 while Compose 1.14 resolves
+        // 0.158.0, and Coil has no release for the newer skiko yet. The skew is
         // expected (skiko is a Compose implementation detail), so don't flag it.
         exclude("io.coil-kt.coil3")
     }

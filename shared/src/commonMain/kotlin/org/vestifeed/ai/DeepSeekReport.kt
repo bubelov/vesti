@@ -11,7 +11,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readUTF8Line
+import io.ktor.utils.io.readLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -95,7 +95,7 @@ class DeepSeekReport(
         var finished = false
         val channel = response.bodyAsChannel()
         while (true) {
-            val line = channel.readUTF8Line() ?: break
+            val line = channel.readLine() ?: break
             // Blank lines separate events and `: keep-alive` comments are not
             // events at all.
             if (!line.startsWith(DATA_PREFIX)) continue

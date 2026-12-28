@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
@@ -260,9 +260,10 @@ private fun BrandPanel(modifier: Modifier = Modifier) {
 /** Form fields and transient UI state, remembered across the layout switch. */
 private class AuthFormState(conf: ConfTable.Conf) {
     var backend by mutableStateOf(conf.backend ?: ConfTable.Backend.Miniflux)
-    var url by mutableStateOf(conf.minifluxUrl ?: "")
-    // The token lives in a TextFieldState so the field can use the modern
-    // secure-text-field implementation; `token` exposes the current text.
+    // Both credential fields live in TextFieldStates so they can use the modern
+    // state-based field implementations; `url`/`token` expose the current text.
+    val urlField = TextFieldState(conf.minifluxUrl ?: "")
+    val url: String get() = urlField.text.toString()
     val tokenField = TextFieldState(conf.minifluxToken ?: "")
     val token: String get() = tokenField.text.toString()
     var tokenVisible by mutableStateOf(false)
@@ -294,9 +295,13 @@ private fun AuthForm(
         form.serverError = null
     }
 
-    // The URL field clears errors from onValueChange; mirror that for the
-    // token's TextFieldState. Dropping the first emission keeps a layout
-    // switch (which restarts this effect) from clearing visible errors.
+    // Field edits clear previous errors. Dropping the first emission keeps a
+    // layout switch (which restarts these effects) from clearing visible errors.
+    LaunchedEffect(form.urlField) {
+        snapshotFlow { form.urlField.text.toString() }
+            .drop(1)
+            .collect { clearErrors() }
+    }
     LaunchedEffect(form.tokenField) {
         snapshotFlow { form.tokenField.text.toString() }
             .drop(1)
@@ -409,14 +414,10 @@ private fun AuthForm(
         if (miniflux) {
             Spacer(Modifier.height(24.dp))
             OutlinedTextField(
-                value = form.url,
-                onValueChange = {
-                    form.url = it
-                    clearErrors()
-                },
+                state = form.urlField,
                 label = { Text(stringResource(Res.string.miniflux_url)) },
                 placeholder = { Text(stringResource(Res.string.server_url_hint)) },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 isError = urlError,
                 supportingText = if (urlError) {
                     { Text(stringResource(Res.string.enter_miniflux_server_url)) }
@@ -427,7 +428,7 @@ private fun AuthForm(
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Next,
                 ),
-                keyboardActions = KeyboardActions(onNext = { tokenFocus.requestFocus() }),
+                onKeyboardAction = { tokenFocus.requestFocus() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(urlFocus)

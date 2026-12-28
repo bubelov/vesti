@@ -16,6 +16,7 @@ import org.jetbrains.compose.resources.LanguageQualifier
 import org.jetbrains.compose.resources.LocalComposeEnvironment
 import org.jetbrains.compose.resources.RegionQualifier
 import org.jetbrains.compose.resources.ResourceEnvironment
+import org.jetbrains.compose.resources.ResourceLocale
 import org.jetbrains.compose.resources.ScriptQualifier
 import org.jetbrains.compose.resources.ThemeQualifier
 
@@ -29,8 +30,9 @@ import org.jetbrains.compose.resources.ThemeQualifier
  * the language at runtime. As of Compose Multiplatform 1.13.0-alpha02 that
  * composition local, [ComposeEnvironment], [ResourceEnvironment] and its
  * qualifiers are all `internal`, and the older public `LocalAppLocale` is gone;
- * the `@Suppress`/`@OptIn` is confined to this file. If a public API lands,
- * replace the body here and drop them.
+ * the `@Suppress`/`@OptIn` is confined to this file. In 1.14 `ResourceEnvironment`
+ * takes a list of `ResourceLocale`s. If a public API lands, replace the body here
+ * and drop them.
  */
 @OptIn(InternalResourceApi::class)
 @Composable
@@ -66,9 +68,13 @@ private class OverrideResourceEnvironment(private val language: String) : Compos
         val density = LocalDensity.current
         return remember(language, dark, density) {
             ResourceEnvironment(
-                LanguageQualifier(language),
-                ScriptQualifier(""),
-                RegionQualifier(""),
+                listOf(
+                    ResourceLocale(
+                        LanguageQualifier(language),
+                        ScriptQualifier(""),
+                        RegionQualifier(""),
+                    ),
+                ),
                 ThemeQualifier.selectByValue(dark),
                 DensityQualifier.selectByDensity(density.density),
             )

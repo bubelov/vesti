@@ -5,8 +5,10 @@ package org.vestifeed.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -51,6 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -110,9 +115,9 @@ fun FeedsScreen(state: AppState) {
     val scope = rememberCoroutineScope()
     var feeds by remember { mutableStateOf<List<FeedTable.Feed>>(emptyList()) }
     var unread by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    var newFeedUrl by remember { mutableStateOf("") }
+    val newFeedField = remember { TextFieldState("") }
     var dialogError by remember { mutableStateOf<String?>(null) }
-    var opmlText by remember { mutableStateOf("") }
+    val opmlField = remember { TextFieldState("") }
     var opmlError by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var messageIsError by remember { mutableStateOf(false) }
@@ -140,6 +145,18 @@ fun FeedsScreen(state: AppState) {
 
     LaunchedEffect(refreshKey) { reload() }
 
+    // Editing either dialog's field invalidates its previous error.
+    LaunchedEffect(newFeedField) {
+        snapshotFlow { newFeedField.text.toString() }
+            .drop(1)
+            .collect { dialogError = null }
+    }
+    LaunchedEffect(opmlField) {
+        snapshotFlow { opmlField.text.toString() }
+            .drop(1)
+            .collect { opmlError = null }
+    }
+
     // The add-feed dialog is owned by the app bar; drop the request when this
     // screen leaves so it doesn't pop up on the next visit.
     DisposableEffect(Unit) {
@@ -155,9 +172,9 @@ fun FeedsScreen(state: AppState) {
             busy = true
             dialogError = null
             message = null
-            state.addFeedByUrl(newFeedUrl)
+            state.addFeedByUrl(newFeedField.text.toString())
                 .onSuccess { feed ->
-                    newFeedUrl = ""
+                    newFeedField.setTextAndPlaceCursorAtEnd("")
                     message = getString(Res.string.added_feed, feed.title)
                     messageIsError = false
                     refreshKey++
@@ -194,7 +211,7 @@ fun FeedsScreen(state: AppState) {
             opmlError = null
             message = null
             try {
-                val outlines = opmlText.toOpml().leafOutlines()
+                val outlines = opmlField.text.toString().toOpml().leafOutlines()
                 val feedBackend = backend(state.db, state.userAgent)
                 var count = 0
                 for (outline in outlines) {
@@ -245,7 +262,7 @@ fun FeedsScreen(state: AppState) {
                         // Skip feeds that fail to import; report the count.
                     }
                 }
-                opmlText = ""
+                opmlField.setTextAndPlaceCursorAtEnd("")
                 state.refreshUnreadCount()
                 state.refreshBookmarkedCount()
                 state.refreshHasPodcasts()
@@ -343,11 +360,7 @@ fun FeedsScreen(state: AppState) {
 
     if (state.addFeedDialogVisible) {
         AddFeedDialog(
-            url = newFeedUrl,
-            onUrlChange = {
-                newFeedUrl = it
-                dialogError = null
-            },
+            urlState = newFeedField,
             busy = busy,
             error = dialogError,
             onDismiss = { state.addFeedDialogVisible = false },
@@ -361,11 +374,7 @@ fun FeedsScreen(state: AppState) {
 
     if (state.opmlImportDialogVisible) {
         OpmlImportDialog(
-            xml = opmlText,
-            onXmlChange = {
-                opmlText = it
-                opmlError = null
-            },
+            xmlState = opmlField,
             busy = busy,
             error = opmlError,
             onDismiss = { state.opmlImportDialogVisible = false },
@@ -376,14 +385,14 @@ fun FeedsScreen(state: AppState) {
 
 @Composable
 private fun AddFeedDialog(
-    url: String,
-    onUrlChange: (String) -> Unit,
+    urlState: TextFieldState,
     busy: Boolean,
     error: String?,
     onDismiss: () -> Unit,
     onAdd: () -> Unit,
     onBrowseCurated: () -> Unit,
 ) {
+    val url = urlState.text.toString()
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(Res.string.add_feed)) },
@@ -404,16 +413,15 @@ private fun AddFeedDialog(
                 }
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
-                    value = url,
-                    onValueChange = onUrlChange,
+                    state = urlState,
                     label = { Text(stringResource(Res.string.feed_url)) },
                     placeholder = { Text("https://example.com/feed.xml") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     isError = error != null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = { if (!busy && url.isNotBlank()) onAdd() },
-                    ),
+                    onKeyboardAction = {
+                        if (!busy && urlState.text.toString().isNotBlank()) onAdd()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 error?.let {
@@ -593,13 +601,13 @@ private fun MessageBanner(message: String, isError: Boolean) {
 
 @Composable
 private fun OpmlImportDialog(
-    xml: String,
-    onXmlChange: (String) -> Unit,
+    xmlState: TextFieldState,
     busy: Boolean,
     error: String?,
     onDismiss: () -> Unit,
     onImport: () -> Unit,
 ) {
+    val xml = xmlState.text.toString()
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(Res.string.import_opml)) },
@@ -612,11 +620,9 @@ private fun OpmlImportDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    value = xml,
-                    onValueChange = onXmlChange,
+                    state = xmlState,
                     label = { Text(stringResource(Res.string.opml_xml)) },
-                    minLines = 4,
-                    maxLines = 8,
+                    lineLimits = TextFieldLineLimits.MultiLine(4, 8),
                     isError = error != null,
                     modifier = Modifier.fillMaxWidth(),
                 )

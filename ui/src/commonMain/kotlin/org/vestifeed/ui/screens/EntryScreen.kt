@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,7 +96,8 @@ internal fun EntryScreen(
     var loaded by remember { mutableStateOf(false) }
 
     // In-entry find state. Local because only this screen uses it.
-    var searchQuery by remember { mutableStateOf("") }
+    val searchField = rememberTextFieldState()
+    val searchQuery by remember { derivedStateOf { searchField.text.toString() } }
     var currentMatch by remember { mutableStateOf(0) }
 
     val scrollState = rememberScrollState()
@@ -164,7 +170,7 @@ internal fun EntryScreen(
 
     // Clear the find state when switching entries or closing the bar.
     LaunchedEffect(entryId, state.entrySearchVisible) {
-        searchQuery = ""
+        searchField.setTextAndPlaceCursorAtEnd("")
         currentMatch = 0
     }
 
@@ -272,8 +278,7 @@ internal fun EntryScreen(
                 contentAlignment = Alignment.TopCenter,
             ) {
                 EntrySearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
+                    queryState = searchField,
                     matchCount = totalMatches,
                     currentMatch = if (totalMatches == 0) 0 else currentMatch + 1,
                     onPrev = {
@@ -467,8 +472,7 @@ private fun EntryImage(block: EntryBlock.Image) {
 
 @Composable
 private fun EntrySearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    queryState: TextFieldState,
     matchCount: Int,
     currentMatch: Int,
     onPrev: () -> Unit,
@@ -483,10 +487,9 @@ private fun EntrySearchBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
+            state = queryState,
             placeholder = { Text(stringResource(Res.string.find_in_page)) },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier.weight(1f),
         )
         Text(

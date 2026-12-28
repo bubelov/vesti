@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,8 +67,8 @@ private val ContentWidth = 720.dp
 fun FeedSettingsScreen(state: AppState, feedId: String) {
     val scope = rememberCoroutineScope()
     var feed by remember { mutableStateOf<FeedTable.Feed?>(null) }
-    var title by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
+    val titleField = remember { TextFieldState("") }
+    val urlField = remember { TextFieldState("") }
     var showImages by remember { mutableStateOf<Boolean?>(null) }
     var openInBrowser by remember { mutableStateOf<Boolean?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -74,12 +77,14 @@ fun FeedSettingsScreen(state: AppState, feedId: String) {
     LaunchedEffect(feedId) {
         val loadedFeed = state.withDb { state.db.feed.selectById(feedId) }
         feed = loadedFeed
-        title = loadedFeed?.title ?: ""
+        titleField.setTextAndPlaceCursorAtEnd(loadedFeed?.title ?: "")
         // The subscribed document's address is the feed's `self` link; a local
         // feed is keyed by that URL, a Miniflux one by its server id.
-        url = state.withDb {
-            state.db.link.selectByFeedId(feedId).firstOrNull { it.rel == AtomLinkRel.Self }?.href
-        } ?: loadedFeed?.id ?: ""
+        urlField.setTextAndPlaceCursorAtEnd(
+            state.withDb {
+                state.db.link.selectByFeedId(feedId).firstOrNull { it.rel == AtomLinkRel.Self }?.href
+            } ?: loadedFeed?.id ?: "",
+        )
         showImages = loadedFeed?.extShowPreviewImages
         openInBrowser = loadedFeed?.extOpenEntriesInBrowser
         loaded = true
@@ -104,20 +109,18 @@ fun FeedSettingsScreen(state: AppState, feedId: String) {
                 // Disabled, not read-only: the address is the feed's identity,
                 // and a read-only field renders exactly like the editable title
                 // field below it.
-                value = url,
-                onValueChange = {},
+                state = urlField,
                 enabled = false,
                 label = { Text(stringResource(Res.string.feed_url)) },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
+                state = titleField,
                 label = { Text(stringResource(Res.string.title)) },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -144,6 +147,7 @@ fun FeedSettingsScreen(state: AppState, feedId: String) {
                 onClick = {
                     scope.launch {
                         val current = feed ?: return@launch
+                        val title = titleField.text.toString()
                         val updated = current.copy(
                             title = title,
                             extShowPreviewImages = showImages,
