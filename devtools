@@ -509,8 +509,8 @@ deploy_web_site() {
   local web_dir="/srv/http/app.vestifeed.org"
 
   echo "Installing the web proxy service..."
-  scp -q deploy/vesti-web-proxy.py "$web_host:/tmp/vesti-web-proxy.py"
-  scp -q deploy/vesti-web-proxy.service "$web_host:/tmp/vesti-web-proxy.service"
+  scp -q deploy/web/vesti-web-proxy.py "$web_host:/tmp/vesti-web-proxy.py"
+  scp -q deploy/web/vesti-web-proxy.service "$web_host:/tmp/vesti-web-proxy.service"
   ssh "$web_host" "set -e
     install -m 755 /tmp/vesti-web-proxy.py /usr/local/bin/vesti-web-proxy.py
     install -m 644 /tmp/vesti-web-proxy.service /etc/systemd/system/vesti-web-proxy.service
@@ -521,7 +521,7 @@ deploy_web_site() {
     systemctl is-active --quiet vesti-web-proxy"
 
   echo "Installing the app.vestifeed.org Caddy config..."
-  scp -q deploy/app.vestifeed.org.caddy "$web_host:/tmp/app.vestifeed.org.caddy"
+  scp -q deploy/web/app.vestifeed.org.caddy "$web_host:/tmp/app.vestifeed.org.caddy"
   ssh "$web_host" "set -e
     previous=/root/app.vestifeed.org.caddy.previous
     cp -a /etc/caddy/conf.d/app.vestifeed.org \$previous 2>/dev/null || true

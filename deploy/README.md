@@ -1,44 +1,44 @@
-# Web deployment
+# Deployment
 
-Files backing the origin behind **https://app.vestifeed.org** on the `vesti`
-host. `origin.app.vestifeed.org` points directly at the server and is what the
-BunnyCDN pull zone fetches from; `app.vestifeed.org` is a CNAME to the pull
-zone.
-
-| File | Installed to |
-| --- | --- |
-| `app.vestifeed.org.caddy` | `/etc/caddy/conf.d/app.vestifeed.org` |
-| `vesti-web-proxy.py` | `/usr/local/bin/vesti-web-proxy.py` (mode 755) |
-| `vesti-web-proxy.service` | `/etc/systemd/system/vesti-web-proxy.service` |
-
-Deploy the app with:
+Deployment is driven by `./devtools deploy`, which builds, stamps, uploads and
+publishes the selected release packages:
 
 ```bash
 ./devtools deploy --web
+./devtools deploy --linux
+./devtools deploy --android
+./devtools deploy --linux --android   # combine platforms
+./devtools deploy --web --no-deploy   # build locally only
 ```
 
-The command builds the wasm bundle (`:webApp:wasmJsBrowserDistribution`),
-installs the proxy script and service, installs and validates the Caddy site
-config (rolling back to the previous copy if Caddy rejects it), and rsyncs the
-distribution to `/srv/http/app.vestifeed.org` on the `vesti` host, excluding
-source maps. Old content-hashed assets are kept for a day, so a CDN edge or
-browser holding a stale `index.html`/`vesti.js` for the five-minute
-`s-maxage=300` window can still load them without a manual pull-zone purge.
-Use `--web --no-deploy` to build the bundle without touching the server.
+Each platform has its own folder describing its build, published files and
+self-update channel:
 
-The site config serves `origin.app.vestifeed.org`, reverse-proxies `/proxy*` to
-the proxy service and negotiates zstd/gzip compression. The proxy only relays
-http(s) to public IPs, rejecting loopback/private/link-local addresses on the
-initial request and on every redirect.
+| Platform | Folder | Command | Published artifact | Self-update |
+| --- | --- | --- | --- | --- |
+| Web app (`app.vestifeed.org`) | [`web/`](web/) | `--web` | Static wasm bundle on `vesti` | None; browsers load the latest shell on reload |
+| Linux desktop | [`linux/`](linux/) | `--linux` | `vesti-beta.AppImage` | `metadata.json` → `appimage-beta` |
+| Android nightly | [`android/`](android/) | `--android` | `vesti-beta.apk` + `vesti-nightly.json` | `vesti-nightly.json` |
 
-The SQLite worker runs on SQLite's OPFS SAH pool, which does not need
-cross-origin isolation, so the site no longer sends COOP/COEP headers. The
-build post-processes the distribution to hash `vesti.js`, inject wasm preloads
-and early SQLite worker startup into `index.html`. The worker and its SQLite
-runtime live under one content-addressed directory, and hashed wasm/JS/worker
-files are cached immutably; `index.html` is revalidated by browsers and held by
-Bunny for at most five minutes.
+## Shared release details
 
-Precompressed origin sidecars are not used: Bunny recompresses responses at the
-edge, so serving origin `.br`/`.zst` files did not reduce browser transfer
-sizes. Caddy's normal `encode zstd gzip` handles compression instead.
+- Release packages go to `root@vestifeed.org:/srv/http/vestifeed.org/releases`
+  and are served from `https://vestifeed.org/releases/`.
+- `devtools deploy` stamps one epoch-millisecond build time and passes it to
+  Gradle as `-PvestiBuildTime`. The APK, AppImage build info and published
+  metadata all carry the same stamp, so repeated nightlies and rebuilds of the
+  same version are ordered by build time.
+- The version code and name come from `app/build.gradle.kts`; the web build and
+  the desktop AppImage read them from there rather than defining their own.
+- `metadata.json` is a JSON object keyed by package id, currently
+  `android-beta` and `appimage-beta`. Each entry contains `code`, `name`,
+  `buildTime`, `sha256` and `url`. A single-platform deploy fetches the current
+  server file first and updates only its own entry, preserving the other
+  platform. The metadata is uploaded last so it never points at a partially
+  uploaded package.
+- The nightly APK also gets `vesti-nightly.json`, the older single-manifest
+  format whose filename is baked into already-installed Android builds.
+- The proxy, Caddy config and systemd unit used by the web app live in
+  [`web/`](web/). Linux and Android have no server-side config files; their
+  packaging and updater code are in `devtools`, the Gradle build files and the
+  app sources linked from each folder's README.
