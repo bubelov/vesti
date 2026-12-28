@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * Reading the published metadata: the file `devtools publish` writes beside the
+ * Reading the published metadata: the file `devtools deploy` writes beside the
  * packages, keyed by build id, where the Linux AppImage finds its own entry.
  */
 class BuildMetadataTest {

@@ -13,9 +13,26 @@ Usage:
                        Compose Hot Reload and reloads automatically when source
                        files change. An instance that is already up is stopped
                        first. Remaining arguments go to Gradle.
-  ./devtools publish   Build the nightly APK and the Linux AppImage and upload
-                       them to vestifeed.org. --no-deploy builds without
+  ./devtools deploy    Build and deploy release packages for the named
+                       platforms: --linux, --android and/or --web. At least
+                       one platform is required. --no-deploy builds without
                        uploading.
+EOF
+}
+
+print_usage_deploy() {
+  cat <<EOF
+Usage: ./devtools deploy <platform>...
+
+Build and deploy release packages for the named platforms. At least one platform
+is required:
+  --linux            The Linux AppImage
+  --android          The nightly APK and update manifest
+  --web              The wasm web app (app.vestifeed.org)
+
+Options:
+  --no-deploy        Build without uploading
+  -h, --help         Show this help
 EOF
 }
 
@@ -412,28 +429,144 @@ cmd_run() {
   cmd_run_desktop "${run_args[@]}"
 }
 
-cmd_publish() {
-  local deploy=1
-  local gradle_args=()
+# The platforms `deploy` can publish, each selectable on its own: the Linux
+# AppImage (--linux), the nightly APK and update manifest (--android), and the
+# wasm web app (--web). At least one has to be named.
+deploy_linux=""
+deploy_android=""
+deploy_web=""
+deploy_upload=1
+
+parse_deploy_platforms() {
+  deploy_linux=""
+  deploy_android=""
+  deploy_web=""
+  deploy_upload=1
   local arg
   for arg in "$@"; do
     case "$arg" in
-      --no-deploy) deploy=0 ;;
-      help|-h|--help) print_usage; return 0 ;;
-      *) gradle_args+=("$arg") ;;
+      --linux) deploy_linux=1 ;;
+      --android) deploy_android=1 ;;
+      --web) deploy_web=1 ;;
+      --no-deploy) deploy_upload=0 ;;
+      help|-h|--help) print_usage_deploy; return 2 ;;
+      *) echo "Error: Unknown deploy parameter: $arg" >&2; print_usage_deploy; return 1 ;;
     esac
   done
+  if [ -z "$deploy_linux$deploy_android$deploy_web" ]; then
+    echo "Error: deploy needs at least one platform: --linux, --android or --web." >&2
+    print_usage_deploy
+    return 1
+  fi
+}
+
+# Merges one build entry into a metadata JSON file without dropping the entries
+# other deploys published.
+write_metadata_entry() {
+  local file="$1" id="$2" code="$3" name="$4" build_time="$5" sha256="$6" url="$7"
+  python3 - "$file" "$id" "$code" "$name" "$build_time" "$sha256" "$url" <<'PY'
+import json
+import os
+import sys
+
+path, entry_id, code, name, build_time, sha256, url = sys.argv[1:]
+metadata = {}
+if os.path.exists(path):
+    try:
+        with open(path) as handle:
+            loaded = json.load(handle)
+        if isinstance(loaded, dict):
+            metadata = loaded
+    except (OSError, json.JSONDecodeError):
+        metadata = {}
+metadata[entry_id] = {
+    "code": int(code),
+    "name": name,
+    "buildTime": int(build_time),
+    "sha256": sha256,
+    "url": url,
+}
+with open(path, "w") as handle:
+    json.dump(metadata, handle, indent=2)
+    handle.write("\n")
+PY
+}
+
+# Installs the web proxy service and the app.vestifeed.org Caddy config, then
+# rsyncs the built wasm distribution. The Caddy config is validated before the
+# reload and the previous copy is put back when it is rejected. Old
+# content-hashed assets are kept for a day so a CDN or browser briefly holding
+# a stale shell can still load the files it references; no pull-zone purge is
+# needed.
+deploy_web_site() {
+  local dist="webApp/build/dist/wasmJs/productionExecutable"
+  if [ ! -f "$dist/index.html" ]; then
+    echo "Error: the web build did not produce $dist/index.html" >&2
+    return 1
+  fi
+
+  local web_host="vesti"
+  local web_dir="/srv/http/app.vestifeed.org"
+
+  echo "Installing the web proxy service..."
+  scp -q deploy/vesti-web-proxy.py "$web_host:/tmp/vesti-web-proxy.py"
+  scp -q deploy/vesti-web-proxy.service "$web_host:/tmp/vesti-web-proxy.service"
+  ssh "$web_host" "set -e
+    install -m 755 /tmp/vesti-web-proxy.py /usr/local/bin/vesti-web-proxy.py
+    install -m 644 /tmp/vesti-web-proxy.service /etc/systemd/system/vesti-web-proxy.service
+    rm -f /tmp/vesti-web-proxy.py /tmp/vesti-web-proxy.service
+    systemctl daemon-reload
+    systemctl enable vesti-web-proxy >/dev/null 2>&1 || true
+    systemctl restart vesti-web-proxy
+    systemctl is-active --quiet vesti-web-proxy"
+
+  echo "Installing the app.vestifeed.org Caddy config..."
+  scp -q deploy/app.vestifeed.org.caddy "$web_host:/tmp/app.vestifeed.org.caddy"
+  ssh "$web_host" "set -e
+    previous=/root/app.vestifeed.org.caddy.previous
+    cp -a /etc/caddy/conf.d/app.vestifeed.org \$previous 2>/dev/null || true
+    install -m 644 /tmp/app.vestifeed.org.caddy /etc/caddy/conf.d/app.vestifeed.org
+    rm -f /tmp/app.vestifeed.org.caddy
+    if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+      if [ -f \$previous ]; then
+        cp -a \$previous /etc/caddy/conf.d/app.vestifeed.org
+      fi
+      echo 'Caddy rejected the app.vestifeed.org config; the previous one is back.' >&2
+      exit 1
+    fi
+    systemctl reload caddy"
+
+  echo "Deploying the web app to app.vestifeed.org..."
+  ssh "$web_host" "mkdir -p '$web_dir'"
+  # No --delete: old content-hashed wasm files and worker directories stay in
+  # place, so an edge or browser with a stale index.html/vesti.js for the
+  # five-minute s-maxage window can still load them. Anything older than a day
+  # is cleaned up below.
+  rsync -avz --exclude '*.map' --chmod=D755,F644 "$dist/" "$web_host:$web_dir/"
+  ssh "$web_host" "find '$web_dir' -regextype posix-extended -maxdepth 1 -type f -regex '.*/([0-9a-f]{20}\.wasm|vesti(\.js|\.[0-9a-f]{20}\.js))' -mmin +1440 -delete
+    find '$web_dir' -regextype posix-extended -mindepth 1 -maxdepth 1 -type d -regex '.*/[0-9a-f]{12}' -mmin +1440 -exec rm -rf -- {} +"
+  echo "Deployed https://app.vestifeed.org/"
+}
+
+cmd_deploy() {
+  local parse_status=0
+  parse_deploy_platforms "$@" || parse_status=$?
+  if [ "$parse_status" -eq 2 ]; then return 0; fi
+  if [ "$parse_status" -ne 0 ]; then return "$parse_status"; fi
 
   local apk_path="./app/build/outputs/apk/nightly/app-nightly.apk"
   local manifest_src="./app/build/updates/vesti-nightly.json"
   local appimage_out="desktopApp/build/compose/appimage/vesti-beta.AppImage"
   local metadata_out="desktopApp/build/compose/metadata.json"
-  local remote_dir="root@vestifeed.org:/srv/http/vestifeed.org/releases"
+  local release_host="root@vestifeed.org"
+  local release_dir="/srv/http/vestifeed.org/releases"
   local url_base="https://vestifeed.org/releases"
 
   # The nightly is an Android build, so Gradle needs the SDK; it is found
-  # through the same env/property fallbacks.
-  require_android_sdk || return 1
+  # through the same env/property fallbacks. Other platform deploys do not.
+  if [ -n "$deploy_android" ]; then
+    require_android_sdk || return 1
+  fi
 
   # Stamp the build so the APK, the AppImage and the metadata published beside
   # them agree, and each rollout is newer than the last one users may have
@@ -441,81 +574,121 @@ cmd_publish() {
   local build_time
   build_time=$(date +%s%3N)
 
-  echo "Building the nightly APK and the Linux app image..."
-  ./gradlew assembleNightly :app:writeUpdateManifest :desktopApp:createDistributable \
-    -PvestiBuildTime="$build_time" ${gradle_args[@]+"${gradle_args[@]}"}
-
-  if [ ! -f "$apk_path" ]; then
-    echo "Error: nightly APK not found at $apk_path" >&2
-    return 1
+  local -a gradle_tasks=()
+  if [ -n "$deploy_android" ]; then
+    gradle_tasks+=(assembleNightly :app:writeUpdateManifest)
   fi
-  if [ ! -f "$manifest_src" ]; then
-    echo "Error: update manifest not found at $manifest_src" >&2
-    return 1
+  if [ -n "$deploy_linux" ]; then
+    gradle_tasks+=(:desktopApp:createDistributable)
+  fi
+  if [ -n "$deploy_web" ]; then
+    gradle_tasks+=(:webApp:wasmJsBrowserDistribution)
   fi
 
-  echo "Building the Linux AppImage..."
-  build_desktop_appimage "$appimage_out"
-  if [ ! -x "$appimage_out" ]; then
-    echo "Error: AppImage not found at $appimage_out" >&2
-    return 1
+  echo "Building: ${gradle_tasks[*]}..."
+  ./gradlew "${gradle_tasks[@]}" -PvestiBuildTime="$build_time"
+
+  local version_code="" version_name=""
+  local apk_sha256="" appimage_sha256=""
+
+  if [ -n "$deploy_android" ]; then
+    if [ ! -f "$apk_path" ]; then
+      echo "Error: nightly APK not found at $apk_path" >&2
+      return 1
+    fi
+    if [ ! -f "$manifest_src" ]; then
+      echo "Error: update manifest not found at $manifest_src" >&2
+      return 1
+    fi
+    # The version is read back from the manifest the APK build wrote, so the
+    # metadata describes exactly that APK; copying the numbers by hand would
+    # let the two drift.
+    version_code="$(sed -n 's/.*"versionCode":\([0-9]*\).*/\1/p' "$manifest_src" | head -n1)"
+    version_name="$(sed -n 's/.*"versionName":"\([^"]*\)".*/\1/p' "$manifest_src" | head -n1)"
+    if [ -z "$version_code" ] || [ -z "$version_name" ]; then
+      echo "Error: could not read the version from $manifest_src" >&2
+      return 1
+    fi
+    apk_sha256=$(sha256sum "$apk_path" | cut -d' ' -f1)
   fi
 
-  # The version is read back from the manifest the APK build wrote, so the
-  # metadata describes exactly that APK; copying the numbers by hand would let
-  # the two drift.
-  local version_code version_name
-  version_code="$(sed -n 's/.*"versionCode":\([0-9]*\).*/\1/p' "$manifest_src" | head -n1)"
-  version_name="$(sed -n 's/.*"versionName":"\([^"]*\)".*/\1/p' "$manifest_src" | head -n1)"
-  if [ -z "$version_code" ] || [ -z "$version_name" ]; then
-    echo "Error: could not read the version from $manifest_src" >&2
-    return 1
+  if [ -n "$deploy_linux" ]; then
+    echo "Building the Linux AppImage..."
+    build_desktop_appimage "$appimage_out"
+    if [ ! -x "$appimage_out" ]; then
+      echo "Error: AppImage not found at $appimage_out" >&2
+      return 1
+    fi
+    if [ -z "$version_code" ]; then
+      local build_info="desktopApp/build/generated/build-info/desktop-build.properties"
+      if [ ! -f "$build_info" ]; then
+        echo "Error: desktop build info not found at $build_info" >&2
+        return 1
+      fi
+      version_code="$(sed -n 's/^versionCode=//p' "$build_info" | head -n1)"
+      version_name="$(sed -n 's/^versionName=//p' "$build_info" | head -n1)"
+      if [ -z "$version_code" ] || [ -z "$version_name" ]; then
+        echo "Error: could not read the version from $build_info" >&2
+        return 1
+      fi
+    fi
+    appimage_sha256=$(sha256sum "$appimage_out" | cut -d' ' -f1)
   fi
 
-  local apk_sha256 appimage_sha256
-  apk_sha256=$(sha256sum "$apk_path" | cut -d' ' -f1)
-  appimage_sha256=$(sha256sum "$appimage_out" | cut -d' ' -f1)
+  if [ -n "$deploy_android$deploy_linux" ]; then
+    # One entry per package format, keyed by id the way geogallery publishes
+    # its builds, so an updater can ask for the package it runs from without
+    # the entries colliding. The checksums let it refuse a truncated or swapped
+    # download. Fetch the current server copy first so a single-platform deploy
+    # keeps the other platform's entry.
+    mkdir -p "$(dirname "$metadata_out")"
+    if [ "$deploy_upload" -eq 1 ]; then
+      if ! ssh "$release_host" "cat '$release_dir/metadata.json'" > "$metadata_out" 2>/dev/null; then
+        echo '{}' > "$metadata_out"
+      fi
+    elif [ ! -f "$metadata_out" ]; then
+      echo '{}' > "$metadata_out"
+    fi
+    if [ -n "$deploy_android" ]; then
+      write_metadata_entry "$metadata_out" "android-beta" \
+        "$version_code" "$version_name" "$build_time" "$apk_sha256" "$url_base/vesti-beta.apk"
+    fi
+    if [ -n "$deploy_linux" ]; then
+      write_metadata_entry "$metadata_out" "appimage-beta" \
+        "$version_code" "$version_name" "$build_time" "$appimage_sha256" "$url_base/vesti-beta.AppImage"
+    fi
+  fi
 
-  # One entry per package format, keyed by id the way geogallery publishes its
-  # builds, so an updater can ask for the package it runs from without the
-  # entries colliding. The checksums let it refuse a truncated or swapped
-  # download.
-  mkdir -p "$(dirname "$metadata_out")"
-  cat > "$metadata_out" <<JSON
-{
-  "android-beta": {
-    "code": $version_code,
-    "name": "$version_name",
-    "buildTime": $build_time,
-    "sha256": "$apk_sha256",
-    "url": "$url_base/vesti-beta.apk"
-  },
-  "appimage-beta": {
-    "code": $version_code,
-    "name": "$version_name",
-    "buildTime": $build_time,
-    "sha256": "$appimage_sha256",
-    "url": "$url_base/vesti-beta.AppImage"
-  }
-}
-JSON
-
-  if [ "$deploy" -eq 0 ]; then
-    echo "Built $apk_path and $appimage_out; metadata at $metadata_out (not deployed)."
+  if [ "$deploy_upload" -eq 0 ]; then
+    if [ -n "$deploy_android$deploy_linux" ]; then
+      echo "Built the selected packages (not deployed); metadata at $metadata_out."
+    else
+      echo "Built the selected packages (not deployed)."
+    fi
     return 0
   fi
 
-  echo "Uploading the APK, the AppImage and their metadata to vestifeed.org..."
-  # Renamed on the way out: the local build outputs carry Gradle's names, but
-  # the download links point at vesti-beta.apk and vesti-beta.AppImage. The
-  # manifest keeps the vesti-nightly.json name: it is baked into every installed
-  # nightly, so moving it would strand them.
-  # The metadata goes last: installed builds fetch it before a download, so it
-  # must never name a file that is only half there.
-  rsync -avz "$apk_path" "$remote_dir/vesti-beta.apk"
-  rsync -avz --chmod=F755 "$appimage_out" "$remote_dir/vesti-beta.AppImage"
-  rsync -avz "$manifest_src" "$remote_dir/vesti-nightly.json"
-  rsync -avz "$metadata_out" "$remote_dir/metadata.json"
+  if [ -n "$deploy_web" ]; then
+    deploy_web_site || return 1
+  fi
+
+  if [ -n "$deploy_android$deploy_linux" ]; then
+    echo "Uploading the packages and metadata to vestifeed.org..."
+    # Renamed on the way out: the local build outputs carry Gradle's names, but
+    # the download links point at vesti-beta.apk and vesti-beta.AppImage. The
+    # manifest keeps the vesti-nightly.json name: it is baked into every
+    # installed nightly, so moving it would strand them.
+    # The metadata goes last: installed builds fetch it before a download, so
+    # it must never name a file that is only half there.
+    if [ -n "$deploy_android" ]; then
+      rsync -avz "$apk_path" "$release_host:$release_dir/vesti-beta.apk"
+      rsync -avz "$manifest_src" "$release_host:$release_dir/vesti-nightly.json"
+    fi
+    if [ -n "$deploy_linux" ]; then
+      rsync -avz --chmod=F755 "$appimage_out" "$release_host:$release_dir/vesti-beta.AppImage"
+    fi
+    rsync -avz "$metadata_out" "$release_host:$release_dir/metadata.json"
+  fi
 }
 
 # END app section
@@ -525,7 +698,7 @@ main() {
   shift || true
   case "$cmd" in
     run) cmd_run "$@" ;;
-    publish) cmd_publish "$@" ;;
+    deploy) cmd_deploy "$@" ;;
     help|-h|--help) print_usage ;;
     *) echo "Error: Unknown command: $cmd" >&2; print_usage; return 1 ;;
   esac

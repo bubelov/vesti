@@ -1,14 +1,49 @@
-app.vestifeed.org {
-	encode gzip
+# Installed as /etc/caddy/conf.d/app.vestifeed.org by `./devtools deploy --web`,
+# which validates it and rolls back to the previous copy when Caddy rejects it.
+#
+# This is the origin behind the BunnyCDN pull zone for app.vestifeed.org; the
+# public app hostname resolves to the CDN, not here. The origin hostname has its
+# own DNS A record pointing at this server so Caddy can obtain a certificate
+# for the pull zone to fetch over HTTPS.
 
-	# Cross-origin isolation enables SharedArrayBuffer / OPFS for the SQLite
-	# WASM worker, so the browser database persists.
-	header {
-		Cross-Origin-Opener-Policy same-origin
-		Cross-Origin-Embedder-Policy require-corp
-		Cross-Origin-Resource-Policy cross-origin
-		X-Content-Type-Options nosniff
-		-Server
+origin.app.vestifeed.org {
+	encode zstd gzip {
+		match {
+			header Content-Type application/atom+xml*
+			header Content-Type application/eot*
+			header Content-Type application/font*
+			header Content-Type application/geo+json*
+			header Content-Type application/graphql+json*
+			header Content-Type application/javascript*
+			header Content-Type application/json*
+			header Content-Type application/ld+json*
+			header Content-Type application/manifest+json*
+			header Content-Type application/opentype*
+			header Content-Type application/otf*
+			header Content-Type application/rss+xml*
+			header Content-Type application/truetype*
+			header Content-Type application/ttf*
+			header Content-Type application/vnd.api+json*
+			header Content-Type application/vnd.ms-fontobject*
+			header Content-Type application/vnd.sqlite3*
+			header Content-Type application/wasm*
+			header Content-Type application/x-httpd-cgi*
+			header Content-Type application/x-javascript*
+			header Content-Type application/x-opentype*
+			header Content-Type application/x-otf*
+			header Content-Type application/x-perl*
+			header Content-Type application/x-protobuf*
+			header Content-Type application/x-ttf*
+			header Content-Type application/xhtml+xml*
+			header Content-Type application/xml*
+			header Content-Type font/*
+			header Content-Type image/svg+xml*
+			header Content-Type image/vnd.microsoft.icon*
+			header Content-Type image/x-icon*
+			header Content-Type multipart/bag*
+			header Content-Type multipart/mixed*
+			header Content-Type text/*
+		}
 	}
 
 	# Same-origin relay for standalone feed fetches and OpenGraph images.
@@ -19,23 +54,28 @@ app.vestifeed.org {
 	handle {
 		root * /srv/http/app.vestifeed.org
 
-		# route keeps these two in the written order: the default no-cache
+		# route keeps these in the written order: the default no-cache
 		# first, then the immutable override for content-hashed files.
 		route {
-			# Everything must be revalidated by default -- index.html
-			# (served at / too), vesti.js, the sqlite worker and the
-			# unhashed webpack chunks -- so a new deploy can never be mixed
-			# with stale files.
-			header Cache-Control "no-cache, must-revalidate"
+			# Everything must be revalidated by browsers by default -- index.html
+			# (served at / too), vesti.js, the non-hashed resources and the
+			# unhashed webpack chunks. Shared caches such as BunnyCDN may hold a
+			# copy for up to five minutes (s-maxage=300), while the deploy keeps
+			# old content-hashed assets around so a briefly stale shell still
+			# loads its wasm and worker files without a manual purge.
+			header Cache-Control "public, max-age=0, s-maxage=300, must-revalidate"
 
-			# Only content-hashed artifacts are immutable. Their names
-			# (20 hex chars) change with every build, e.g.
-			# /4a51dc0b4a8e3c4ac422.wasm.
-			@immutable path_regexp hashed ^/[0-9a-f]{20}\.(wasm|js)$
+			# Only content-addressed artifacts are immutable: the app/Skiko wasm
+			# files (20 hex chars), the hashed webpack entry script and everything
+			# inside the SQLite worker's content-addressed directory (12 hex
+			# chars, whose hash covers every file inside it).
+			@immutable path_regexp immutable ^/(?:[0-9a-f]{20}\.wasm|vesti\.[0-9a-f]{20}\.js|[0-9a-f]{12}/)
 			header @immutable Cache-Control "public, max-age=31536000, immutable"
-		}
 
-		file_server
+			header X-Content-Type-Options nosniff
+
+			file_server
+		}
 	}
 
 	log {

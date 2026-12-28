@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
+import kotlinx.coroutines.CancellationException
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import org.jetbrains.compose.resources.pluralStringResource
@@ -56,6 +57,7 @@ import org.vestifeed.ui.resources.browse_curated_feeds
 import org.vestifeed.ui.resources.curated_feeds
 import org.vestifeed.ui.resources.database_statistics
 import org.vestifeed.ui.resources.entry
+import org.vestifeed.ui.resources.error
 import org.vestifeed.ui.resources.export_opml
 import org.vestifeed.ui.resources.feed
 import org.vestifeed.ui.resources.feed_settings
@@ -129,7 +131,19 @@ fun VestiApp(
     }
 
     VestiImageLoader(userAgent)
-    LaunchedEffect(Unit) { state.connect() }
+    var connectError by remember { mutableStateOf<Throwable?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            state.connect()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            // On the browser the database worker can refuse to open (for
+            // example when another tab holds the single-tab OPFS pool). Show
+            // the reason instead of leaving the loading spinner up forever.
+            connectError = t
+        }
+    }
 
     // Wraps the whole tree so every stringResource() resolves against the
     // user's language choice (null = system default); see ProvideAppLanguage.
@@ -137,8 +151,26 @@ fun VestiApp(
         VestiTheme(density = density) {
             if (!state.connected) {
                 Surface(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                    Box(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val failure = connectError
+                        if (failure == null) {
+                            CircularProgressIndicator()
+                        } else {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = stringResource(Res.string.error),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = failure.message ?: failure.toString(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
                     }
                 }
                 return@VestiTheme

@@ -16,12 +16,32 @@
 
 // Vendored from the AndroidX sqlite-web worker. It implements the message
 // protocol of androidx.sqlite.driver.web.WebWorkerSQLiteDriver on top of
-// @sqlite.org/sqlite-wasm. OPFS persists the database when the page is
-// cross-origin isolated (COOP/COEP); otherwise it falls back to an in-memory
-// database so the app still runs.
-import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+// @sqlite.org/sqlite-wasm.
+//
+// The worker and the SQLite runtime files it imports are served together from
+// one content-addressed directory (see webApp/build.gradle.kts), so a deploy
+// can never mix a cached wasm binary with a newer JS module.
+//
+// The database uses SQLite's OPFS SAH (sync access handle) pool when the
+// browser offers it. Unlike the plain OPFS VFS it needs no COOP/COEP
+// cross-origin isolation headers. Private windows and browsers without OPFS
+// fall back to a per-tab in-memory database; the app still runs, it just does
+// not persist.
+import sqlite3InitModule from './sqlite3.mjs';
 
 let sqlite3 = null;
+// The class the worker opens databases with: the OPFS pool's database class
+// when OPFS is available, otherwise sqlite3's in-memory database.
+let Db = null;
+// Why the database could not be opened, if it could not. Requests are answered
+// with this instead of being left pending.
+let initError = null;
+// The OPFS pool helper (null when OPFS is unavailable). Kept referenced so
+// the pool stays alive for the worker's lifetime.
+let poolUtil = null;
+
+const BUSY_MESSAGE = 'Could not open the local database. Vesti is probably ' +
+    'already open in another tab; close the other tabs and reload this page.';
 
 const databases = new Map();
 const statements = new Map();
@@ -32,18 +52,7 @@ let nextStatementId = 0;
 function openRequest(id, requestData) {
     try {
         const newDatabaseId = nextDatabaseId++;
-        let newDatabase = null;
-        if (sqlite3.oo1.OpfsDb) {
-            try {
-                newDatabase = new sqlite3.oo1.OpfsDb(requestData.fileName);
-            } catch (_) {
-                // OPFS is unavailable (for example, without cross-origin
-                // isolation); fall back to memory so the app still runs.
-            }
-        }
-        if (!newDatabase) {
-            newDatabase = new sqlite3.oo1.DB(':memory:', 'ct');
-        }
+        const newDatabase = new Db(requestData.fileName);
         databases.set(newDatabaseId, newDatabase);
         postMessage({'id': id, data: {'databaseId': newDatabaseId}});
     } catch (error) {
@@ -172,26 +181,120 @@ function handleMessage(e) {
 }
 
 const messageQueue = [];
-let initError = null;
 onmessage = (e) => {
-    if (initError !== null) {
-        postMessage({'id': e.data && e.data.id, 'error': initError});
-    } else if (!sqlite3) {
-        messageQueue.push(e);
-    } else {
+    if (Db) {
         handleMessage(e);
+    } else if (initError) {
+        postMessage({'id': e.data && e.data.id, 'error': initError});
+    } else {
+        messageQueue.push(e);
     }
 };
 
-sqlite3InitModule().then(instance => {
-    sqlite3 = instance;
-    while (messageQueue.length > 0) {
-        handleMessage(messageQueue.shift());
-    }
-}).catch(error => {
-    initError = "SQLite initialization failed: " + (error && error.message ? error.message : String(error));
+/**
+ * Answers every queued request with [initError], so the host's database open
+ * fails with a message instead of waiting forever.
+ */
+function failQueuedRequests() {
     while (messageQueue.length > 0) {
         const queued = messageQueue.shift();
         postMessage({'id': queued.data && queued.data.id, 'error': initError});
     }
+}
+
+/**
+ * Whether this context can open an OPFS database. Private windows (Firefox
+ * among them) reject the directory lookup even though the API exists, and
+ * those get an in-memory database instead of a shared, locked one.
+ */
+async function hasOpfs() {
+    try {
+        if (!navigator.storage || !navigator.storage.getDirectory) return false;
+        await navigator.storage.getDirectory();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function isPoolBusyError(error) {
+    if (!error) return false;
+    const name = String(error.name || '');
+    const message = String(error.message || error);
+    return name === 'NoModificationAllowedError' ||
+        name === 'InvalidStateError' ||
+        /lock|busy|in use|already open|access handle/i.test(message);
+}
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Installs the single-tab OPFS pool, retrying briefly while a previous page
+ * or worker is still releasing its handles (notably during a reload).
+ * `preserveOnInitFailure` keeps the stored database intact when an attempt
+ * fails, so the retry or the next page load can open it.
+ */
+async function openOpfsPool() {
+    const attempts = 5;
+    let lastError;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+            return await sqlite3.installOpfsSAHPoolVfs({
+                name: 'vesti-sahpool',
+                preserveOnInitFailure: true,
+                forceReinitIfPreviouslyFailed: true,
+            });
+        } catch (error) {
+            lastError = error;
+            if (!isPoolBusyError(error) || attempt === attempts - 1) throw error;
+            console.info(
+                'vesti: OPFS database is busy, retrying',
+                attempt + 1,
+                error,
+            );
+            await sleep(200 * (attempt + 1));
+        }
+    }
+    throw lastError;
+}
+
+sqlite3InitModule().then(async instance => {
+    sqlite3 = instance;
+    if (await hasOpfs()) {
+        try {
+            poolUtil = await openOpfsPool();
+            Db = poolUtil.OpfsSAHPoolDb;
+        } catch (error) {
+            console.warn('vesti: could not open the OPFS database', error);
+            if (isPoolBusyError(error)) {
+                // The pool is single-tab: a second tab (or a page still in
+                // back/forward cache) cannot share it. Refuse to start rather
+                // than silently writing to a throwaway in-memory database
+                // while another page holds the real one.
+                initError = BUSY_MESSAGE;
+                failQueuedRequests();
+                return;
+            }
+            // OPFS exists but is unusable here (for example a private window
+            // or a browser whose sync access handles are blocked). Fall back
+            // to the same per-tab in-memory database as a browser without OPFS.
+            console.info('vesti: OPFS unavailable, using an in-memory database');
+            Db = sqlite3.oo1.DB;
+        }
+    } else {
+        // No OPFS at all: a private window, or a browser that does not offer
+        // it. Every tab gets its own in-memory database, so there is nothing
+        // to lock.
+        console.info('vesti: no OPFS, using an in-memory database');
+        Db = sqlite3.oo1.DB;
+    }
+    while (messageQueue.length > 0) {
+        handleMessage(messageQueue.shift());
+    }
+}).catch(error => {
+    console.error('vesti: SQLite initialization failed:', error);
+    initError = "SQLite initialization failed: " + (error && error.message ? error.message : String(error));
+    failQueuedRequests();
 });

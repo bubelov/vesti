@@ -17,11 +17,7 @@ plugins {
 }
 
 dependencyResolutionManagement {
-    // The Kotlin/Wasm toolchain adds its own Node.js distribution repository
-    // to the root project, which FAIL_ON_PROJECT_REPOS rejects. Prefer project
-    // repositories so the toolchain can provision Node; all module dependencies
-    // still resolve from the settings repositories below.
-    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()

@@ -6,7 +6,7 @@ import java.util.Properties
  * The version this build was made at, written by the module's
  * `writeDesktopBuildInfo` and read back from the packaged resources. The values
  * are `:app`'s, so the AppImage and the APK always agree, and the build time is
- * the stamp `devtools publish` also puts in the published metadata.
+ * the stamp `devtools deploy` also puts in the published metadata.
  */
 data class DesktopBuildInfo(
     val versionName: String,

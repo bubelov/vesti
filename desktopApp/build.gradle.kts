@@ -88,7 +88,7 @@ compose {
  * it was built. The numbers are read from :app rather than repeated here, so an
  * AppImage can never disagree with the APK, and the build time is the same
  * `vestiBuildTime` that stamps the Android build and the published metadata
- * (see `devtools publish`). Kept as a resource so it lands in the package
+ * (see `devtools deploy`). Kept as a resource so it lands in the package
  * without generating sources.
  */
 private val appBuildScript = file("../app/build.gradle.kts").readText()

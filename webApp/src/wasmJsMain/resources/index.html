@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- The app may be loaded from a nested path once deep links exist; keep
+         script, worker and resource URLs rooted at the site. -->
+    <base href="/">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="icon" href="/favicon.svg">
     <title>Vesti</title>
     <style>
         html, body {
@@ -11,10 +20,374 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
+            overscroll-behavior: none;
+            /* Match the app theme so the first paint does not flash. */
+            background: #FBF8FF;
+            /* Compose owns touch gestures; do not let the browser pan or
+               pinch-zoom the page instead. */
+            touch-action: none;
+        }
+        @media (prefers-color-scheme: dark) {
+            html, body {
+                background: #121318;
+            }
+        }
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+        /* Compose's own canvas lives in a shadow root and is locked to
+           touch-action: none from Main.kt, where the shadow boundary can be
+           crossed. */
+
+        /* ComposeViewport empties its container, so it gets its own element and
+           the startup screen stays a sibling that survives until painted. */
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* A plain-HTML startup screen: the wasm bundle takes a while to load,
+           and a browser that cannot run it would otherwise only show the empty
+           page background. Compose removes this once it has started. */
+        #startup, .startup-error {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            box-sizing: border-box;
+            padding: 24px;
+            background: #FBF8FF;
+            color: #1A1B21;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            text-align: center;
+        }
+        @media (prefers-color-scheme: dark) {
+            #startup, .startup-error {
+                background: #121318;
+                color: #E3E1E9;
+            }
+        }
+        #startup h1, .startup-error h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 600;
+        }
+        #startup p, .startup-error p {
+            max-width: 32em;
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.45;
+        }
+        #startup button {
+            padding: 10px 20px;
+            border: 0;
+            border-radius: 20px;
+            background: #4E5B92;
+            color: #FFFFFF;
+            font: inherit;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        @media (prefers-color-scheme: dark) {
+            #startup button {
+                background: #B7C4FF;
+                color: #1F2D61;
+            }
+        }
+        #startup .spinner {
+            width: 36px;
+            height: 36px;
+            box-sizing: border-box;
+            border: 3px solid currentColor;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: startup-spin 900ms linear infinite;
+        }
+        @keyframes startup-spin {
+            to { transform: rotate(360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #startup .spinner { animation-duration: 3s; }
         }
     </style>
 </head>
 <body>
-<script type="application/javascript" src="vesti.js"></script>
+<div id="app"></div>
+<div id="startup" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="startup-message">Loading Vesti&hellip;</p>
+</div>
+<noscript>
+    <div class="startup-error" role="alert">
+        <h1>Vesti could not start</h1>
+        <p>Vesti needs JavaScript. Enable it in your browser settings and reload this page.</p>
+    </div>
+</noscript>
+<script>
+    // iOS Safari ignores user-scalable=no and zooms the page on a pinch. The
+    // app handles scrolling itself, so suppress Safari's non-standard gestures.
+    // The Compose canvas itself is locked to touch-action: none in Main.kt.
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+        document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+    }
+</script>
+<script>
+    // Android Chrome batches high-rate touch samples into one pointermove with
+    // up to a hundred coalesced events. Compose replays every sample
+    // synchronously and each replay drives a scroll/redraw, so a swipe grows
+    // into hundreds of updates in one task and the page stops responding. Keep
+    // only the latest sample; the browser already coalesces per frame.
+    if (window.PointerEvent && PointerEvent.prototype.getCoalescedEvents) {
+        var getCoalescedEvents = PointerEvent.prototype.getCoalescedEvents;
+        PointerEvent.prototype.getCoalescedEvents = function () {
+            var events = getCoalescedEvents.call(this);
+            return events.length > 1 ? [this] : events;
+        };
+    }
+</script>
+<script>
+    // Android Chrome can deliver pointermove events for every raw touchscreen
+    // sample (over 200 a second with two fingers). Each one reaches Compose's
+    // gesture detector and triggers work that starves the frame loop. Queue
+    // touch moves and replay at most one pointer per animation frame, so the
+    // app gets one update per frame. Pointerdown/up stay live.
+    if (window.PointerEvent && window.requestAnimationFrame) {
+        (function () {
+            var pointers = new Map();
+            var order = [];
+            var frame = 0;
+            var lastIndex = -1;
+            var synthetic = new WeakSet();
+
+            function snapshot(event) {
+                return {
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                    screenX: event.screenX,
+                    screenY: event.screenY,
+                    pressure: event.pressure,
+                    width: event.width,
+                    height: event.height,
+                    buttons: event.buttons,
+                    pointerType: event.pointerType,
+                    isPrimary: event.isPrimary,
+                    target: event.composedPath ? event.composedPath()[0] : event.target,
+                    dirty: true
+                };
+            }
+
+            function send(record, id) {
+                var target = record.target;
+                if (!target || !target.isConnected) return;
+                var event = new PointerEvent("pointermove", {
+                    pointerId: id,
+                    pointerType: record.pointerType || "touch",
+                    isPrimary: record.isPrimary,
+                    clientX: record.clientX,
+                    clientY: record.clientY,
+                    screenX: record.screenX,
+                    screenY: record.screenY,
+                    pressure: record.pressure,
+                    width: record.width,
+                    height: record.height,
+                    buttons: record.buttons,
+                    button: -1,
+                    bubbles: true,
+                    cancelable: true,
+                    composed: true,
+                    view: window
+                });
+                synthetic.add(event);
+                target.dispatchEvent(event);
+            }
+
+            function schedule() {
+                if (!frame) frame = requestAnimationFrame(flush);
+            }
+
+            function flush() {
+                frame = 0;
+                if (order.length > 0) {
+                    for (var n = 0; n < order.length; n++) {
+                        var index = (lastIndex + 1 + n) % order.length;
+                        var id = order[index];
+                        var record = pointers.get(id);
+                        if (!record || !record.dirty) continue;
+                        record.dirty = false;
+                        lastIndex = index;
+                        send(record, id);
+                        break;
+                    }
+                }
+                for (var record of pointers.values()) {
+                    if (record.dirty) {
+                        schedule();
+                        break;
+                    }
+                }
+            }
+
+            window.addEventListener("pointerdown", function (event) {
+                if (event.pointerType !== "touch" || synthetic.has(event)) return;
+                var record = snapshot(event);
+                record.dirty = false;
+                if (!pointers.has(event.pointerId)) order.push(event.pointerId);
+                pointers.set(event.pointerId, record);
+            }, true);
+
+            window.addEventListener("pointermove", function (event) {
+                if (event.pointerType !== "touch" || synthetic.has(event)) return;
+                var record = pointers.get(event.pointerId);
+                if (!record) return;
+                event.stopImmediatePropagation();
+                Object.assign(record, snapshot(event));
+                schedule();
+            }, true);
+
+            window.addEventListener("pointerup", function (event) {
+                if (event.pointerType !== "touch" || synthetic.has(event)) return;
+                var record = pointers.get(event.pointerId);
+                if (!record) return;
+                if (record.dirty) {
+                    record.dirty = false;
+                    send(record, event.pointerId);
+                }
+                pointers.delete(event.pointerId);
+                var index = order.indexOf(event.pointerId);
+                if (index >= 0) {
+                    order.splice(index, 1);
+                    if (index <= lastIndex) lastIndex--;
+                }
+            }, true);
+
+            window.addEventListener("pointercancel", function (event) {
+                if (event.pointerType !== "touch" || synthetic.has(event)) return;
+                pointers.delete(event.pointerId);
+                var index = order.indexOf(event.pointerId);
+                if (index >= 0) {
+                    order.splice(index, 1);
+                    if (index <= lastIndex) lastIndex--;
+                }
+            }, true);
+        })();
+    }
+</script>
+<script>
+    (function () {
+        var root = document.documentElement;
+        var startup = document.getElementById("startup");
+        var failed = false;
+
+        var strings = {
+            loading_app: "Loading Vesti\u2026",
+            could_not_start: "Vesti could not start",
+            reload: "Reload",
+            browser_unsupported: "Vesti needs a newer browser. Update your browser or device and reload this page.",
+            app_failed_to_load: "The app failed to load.",
+            app_check_connection: "Check your internet connection and reload the page.",
+            app_taking_too_long: "Vesti is taking too long to start",
+            app_could_not_download: "Vesti could not be downloaded"
+        };
+
+        var startupMessage = document.getElementById("startup-message");
+        if (startupMessage) startupMessage.textContent = strings.loading_app;
+
+        function fail(title, body) {
+            if (failed || !startup) return;
+            failed = true;
+            startup.innerHTML = "";
+
+            var heading = document.createElement("h1");
+            heading.textContent = title;
+            var text = document.createElement("p");
+            text.textContent = body;
+            var reload = document.createElement("button");
+            reload.type = "button";
+            reload.textContent = strings.reload;
+            reload.addEventListener("click", function () {
+                location.reload();
+            });
+
+            startup.appendChild(heading);
+            if (body) startup.appendChild(text);
+            startup.appendChild(reload);
+        }
+
+        /**
+         * Kotlin/Wasm, and therefore the whole app, is built on WebAssembly
+         * garbage collection and exception handling. Safari gained both in
+         * iOS 18.2; older iPhones cannot run the app at all, and the wasm
+         * instantiation would only leave a blank page. Validate a module that
+         * uses each proposal instead of guessing from the user agent.
+         */
+        function canRunApp() {
+            if (!window.WebAssembly || typeof WebAssembly.validate !== "function") return false;
+            try {
+                // A struct type: one immutable i32 field.
+                var gc = new Uint8Array([
+                    0, 97, 115, 109, 1, 0, 0, 0,
+                    1, 5, 1, 95, 1, 127, 0
+                ]);
+                // An empty function type plus one tag: legacy exception handling.
+                var eh = new Uint8Array([
+                    0, 97, 115, 109, 1, 0, 0, 0,
+                    1, 4, 1, 96, 0, 0,
+                    13, 3, 1, 0, 0
+                ]);
+                return WebAssembly.validate(gc) && WebAssembly.validate(eh);
+            } catch (error) {
+                return false;
+            }
+        }
+
+        if (!canRunApp()) {
+            fail(strings.browser_unsupported, "");
+            return;
+        }
+
+        // Turn a startup failure into something readable instead of the white
+        // page the wasm bundle would leave behind.
+        window.addEventListener("error", function (event) {
+            if (root.getAttribute("data-app-ready") === "true") return;
+            fail(
+                strings.could_not_start,
+                strings.app_failed_to_load + " " + strings.app_check_connection
+            );
+        });
+        window.addEventListener("unhandledrejection", function (event) {
+            if (root.getAttribute("data-app-ready") === "true") return;
+            fail(
+                strings.could_not_start,
+                strings.app_failed_to_load + " " + strings.app_check_connection
+            );
+        });
+        // A slow first download is normal (the wasm modules are tens of
+        // megabytes), but an app that has not painted after two minutes is
+        // stuck; reloading usually helps.
+        setTimeout(function () {
+            if (root.getAttribute("data-app-ready") === "true") return;
+            fail(
+                strings.app_taking_too_long,
+                strings.app_check_connection
+            );
+        }, 120000);
+
+        var script = document.createElement("script");
+        script.src = "vesti.js";
+        script.onerror = function () {
+            fail(
+                strings.app_could_not_download,
+                strings.app_check_connection
+            );
+        };
+        document.body.appendChild(script);
+    })();
+</script>
 </body>
 </html>
