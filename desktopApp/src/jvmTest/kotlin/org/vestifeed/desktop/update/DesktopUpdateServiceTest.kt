@@ -14,9 +14,9 @@ import org.junit.Test
 import org.vestifeed.update.UpdateManifest
 
 /**
- * The desktop's half of the update flow: downloading the published AppImage and
- * putting it in place of the running file. The restart that follows is a process
- * launch; reading the metadata entry has its own tests in `:shared`.
+ * The desktop's half of the update flow: reading the published Linux metadata,
+ * downloading the AppImage and putting it in place of the running file. The
+ * restart that follows is a process launch.
  */
 class DesktopUpdateServiceTest {
 
@@ -26,21 +26,18 @@ class DesktopUpdateServiceTest {
 
     private fun newServer(): HttpServer {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/beta.AppImage") { exchange ->
+        server.createContext("/vesti.AppImage") { exchange ->
             exchange.sendResponseHeaders(200, download.size.toLong())
             exchange.responseBody.use { it.write(download) }
         }
-        server.createContext("/metadata.json") { exchange ->
+        server.createContext("/linux-update-metadata.json") { exchange ->
             val body = """
                 {
-                  "android": {
-                    "code": 9, "name": "9.9.9", "buildTime": 9,
-                    "sha256": "nope", "url": "https://vestifeed.org/builds/vesti.apk"
-                  },
-                  "appimage-beta": {
-                    "code": 3, "name": "0.2.0", "buildTime": 1700000000000,
-                    "sha256": "nope", "url": "http://127.0.0.1:${server.address.port}/beta.AppImage"
-                  }
+                  "versionCode": 3,
+                  "versionName": "0.2.0",
+                  "buildTime": 1700000000000,
+                  "sha256": "nope",
+                  "apk": "http://127.0.0.1:${server.address.port}/vesti.AppImage"
                 }
             """.trimIndent().toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
@@ -56,7 +53,7 @@ class DesktopUpdateServiceTest {
     }
 
     @Test
-    fun theUpdaterReadsTheAppImageEntryFromThePublishedMetadata() {
+    fun theUpdaterReadsThePublishedLinuxMetadata() {
         inTemporaryDirectory { directory ->
             val target = installedAppImage(directory)
             val latest = runBlocking {
@@ -64,14 +61,15 @@ class DesktopUpdateServiceTest {
                     buildInfo = DesktopBuildInfo(versionName = "0.1.1", versionCode = 2, buildTime = 0L),
                     appImage = target,
                     userAgent = "vesti-test",
-                    manifestUrl = "http://127.0.0.1:${server.address.port}/metadata.json",
+                    manifestUrl = "http://127.0.0.1:${server.address.port}/linux-update-metadata.json",
                 ).fetchLatest()
             }
 
             assertEquals(3, latest?.versionCode)
             assertEquals("0.2.0", latest?.versionName)
+            assertEquals(1_700_000_000_000L, latest?.buildTime)
             assertEquals(
-                "http://127.0.0.1:${server.address.port}/beta.AppImage",
+                "http://127.0.0.1:${server.address.port}/vesti.AppImage",
                 latest?.apk,
             )
         }
@@ -94,7 +92,7 @@ class DesktopUpdateServiceTest {
 
             assertEquals("the new AppImage", target.readText())
             assertTrue("the replaced AppImage is not executable", target.canExecute())
-            assertEquals(listOf("beta.AppImage"), directory.toFile().list()!!.toList())
+            assertEquals(listOf("vesti.AppImage"), directory.toFile().list()!!.toList())
         }
     }
 
@@ -109,7 +107,7 @@ class DesktopUpdateServiceTest {
             assertTrue("a mismatched download was installed", failure.isFailure)
             assertEquals("the old AppImage", target.readText())
             // The partial file is cleaned up, so a retry starts from nothing.
-            assertEquals(listOf("beta.AppImage"), directory.toFile().list()!!.toList())
+            assertEquals(listOf("vesti.AppImage"), directory.toFile().list()!!.toList())
         }
     }
 
@@ -170,13 +168,13 @@ class DesktopUpdateServiceTest {
         versionCode = 3,
         versionName = "0.2.0",
         buildTime = 1_700_000_000_000L,
-        apk = "http://127.0.0.1:${server.address.port}/beta.AppImage",
+        apk = "http://127.0.0.1:${server.address.port}/vesti.AppImage",
         sha256 = sha256,
     )
 
     /** An AppImage-shaped file already in place, executable like the real one. */
     private fun installedAppImage(directory: Path): File =
-        File(directory.toFile(), "beta.AppImage").apply {
+        File(directory.toFile(), "vesti.AppImage").apply {
             writeText("the old AppImage")
             setExecutable(true)
         }

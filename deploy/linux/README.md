@@ -1,7 +1,9 @@
 # Linux desktop deployment
 
 The Linux release is a single-file x86_64 AppImage published at
-**https://vestifeed.org/builds/vesti-beta.AppImage**. Its build and packaging
+**https://vestifeed.org/builds/vesti.AppImage** together with its standalone
+update metadata at
+**https://vestifeed.org/builds/linux-update-metadata.json**. Its build and packaging
 logic lives in `build_desktop_appimage()` and `cmd_deploy()` in
 [`../../devtools`](../../devtools), with the application package configured by
 [`desktopApp/build.gradle.kts`](../../desktopApp/build.gradle.kts). The updater
@@ -24,7 +26,7 @@ The deploy:
    `app/build.gradle.kts`, and the properties file is packaged into the app as
    the `desktop-build.properties` resource.
 2. Wraps the jpackage app image in `Vesti.AppDir` and packs it with
-   `appimagetool` into `desktopApp/build/compose/appimage/vesti-beta.AppImage`.
+   `appimagetool` into `desktopApp/build/compose/appimage/vesti.AppImage`.
    `appimagetool` is downloaded and extracted on first use into
    `~/.cache/vesti/appimagetool`; set `APPIMAGETOOL=/path` to use an existing
    binary or `APPIMAGETOOL_URL` to pin a version. `rsvg-convert`, when present,
@@ -36,16 +38,19 @@ The deploy:
    records a class-data-sharing archive (`vesti.jsa`) via the
    `--exit-after-first-frame` run and wires it into the launcher config.
 4. Reads `versionCode`/`versionName` from the packaged build info, computes the
-   AppImage's SHA-256 and updates the `appimage-beta` entry in
-   `metadata.json` (`code`, `name`, `buildTime`, `sha256`, `url` pointing at
-   `https://vestifeed.org/builds/vesti-beta.AppImage`), preserving the
-   `android` entry.
-5. Uploads `vesti-beta.AppImage` (mode 755) and then `metadata.json` to
+   AppImage's SHA-256 and writes the standalone
+   `desktopApp/build/compose/linux-update-metadata.json`:
+   ```json
+   {"versionCode":24,"versionName":"0.4.3","buildTime":1790000000000,
+    "sha256":"4373aed4628a450160dcd3e8fb6e495514d6f89a9f1537698602fc71041f5053",
+    "apk":"https://vestifeed.org/builds/vesti.AppImage"}
+   ```
+5. Uploads `vesti.AppImage` (mode 755) and then
+   `linux-update-metadata.json` to
    `root@vestifeed.org:/srv/http/vestifeed.org/builds`. Metadata goes last so
-   an updater never sees an entry whose download is only partially uploaded.
+   an updater never names a file whose download is only partially uploaded.
 
-The landing page at `https://vestifeed.org` links to
-`builds/vesti-beta.AppImage`.
+The landing page at `https://vestifeed.org` links to `builds/vesti.AppImage`.
 
 ## Self-update
 
@@ -56,8 +61,8 @@ development runs hide the update UI.
 
 ### Check
 
-- The channel is `https://vestifeed.org/builds/metadata.json`, parsed by
-  `parseBuildMetadata(text, "appimage-beta")` in
+- The channel is `https://vestifeed.org/builds/linux-update-metadata.json`,
+  parsed by `parseUpdateManifest()` in
   `shared/src/commonMain/kotlin/org/vestifeed/update/UpdateManifest.kt`.
 - `DesktopBuildInfo` reads the packaged `desktop-build.properties` for the
   running build's `versionCode` and `buildTime`; the label shown in settings is
@@ -95,4 +100,6 @@ development runs hide the update UI.
    must be opened manually.
 
 The update is delivered over HTTPS and checked against the SHA-256 published in
-`metadata.json`; the AppImage itself is not additionally code-signed.
+`linux-update-metadata.json`; the AppImage itself is not additionally
+code-signed. The update prompt shows the current and latest build dates using
+the shared localized date formatter.

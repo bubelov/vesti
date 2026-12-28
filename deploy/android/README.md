@@ -40,11 +40,9 @@ The deploy:
       "apk":"https://vestifeed.org/builds/vesti.apk"}
      ```
 5. Reads the version back from the generated metadata (so the published files
-   cannot drift from the APK), computes the APK SHA-256 and updates the
-   `android` entry in `metadata.json` (`code`, `name`, `buildTime`, `sha256`,
-   `url` pointing at `vesti.apk`), preserving `appimage-beta`.
-6. Uploads the APK renamed to `vesti.apk`, uploads `android-update-metadata.json`
-   unchanged, and uploads `metadata.json` last, to
+   cannot drift from the APK).
+6. Uploads the APK renamed to `vesti.apk`, then uploads
+   `android-update-metadata.json` unchanged to
    `root@vestifeed.org:/srv/http/vestifeed.org/builds`.
 
 The website links `builds/vesti.apk` from its Android download button. The

@@ -465,34 +465,28 @@ parse_deploy_platforms() {
   fi
 }
 
-# Merges one build entry into a metadata JSON file without dropping the entries
-# other deploys published.
-write_metadata_entry() {
-  local file="$1" id="$2" code="$3" name="$4" build_time="$5" sha256="$6" url="$7"
-  python3 - "$file" "$id" "$code" "$name" "$build_time" "$sha256" "$url" <<'PY'
+# Writes the standalone flat update metadata consumed by a package updater.
+write_update_metadata() {
+  local file="$1" code="$2" name="$3" build_time="$4" sha256="$5" url="$6"
+  python3 - "$file" "$code" "$name" "$build_time" "$sha256" "$url" <<'PY'
 import json
 import os
 import sys
 
-path, entry_id, code, name, build_time, sha256, url = sys.argv[1:]
-metadata = {}
-if os.path.exists(path):
-    try:
-        with open(path) as handle:
-            loaded = json.load(handle)
-        if isinstance(loaded, dict):
-            metadata = loaded
-    except (OSError, json.JSONDecodeError):
-        metadata = {}
-metadata[entry_id] = {
-    "code": int(code),
-    "name": name,
-    "buildTime": int(build_time),
-    "sha256": sha256,
-    "url": url,
-}
+path, code, name, build_time, sha256, url = sys.argv[1:]
+os.makedirs(os.path.dirname(path), exist_ok=True)
 with open(path, "w") as handle:
-    json.dump(metadata, handle, indent=2)
+    json.dump(
+        {
+            "versionCode": int(code),
+            "versionName": name,
+            "buildTime": int(build_time),
+            "sha256": sha256,
+            "apk": url,
+        },
+        handle,
+        separators=(",", ":"),
+    )
     handle.write("\n")
 PY
 }
@@ -579,8 +573,8 @@ cmd_deploy() {
 
   local apk_path="./app/build/outputs/apk/release/app-release.apk"
   local manifest_src="./app/build/updates/android-update-metadata.json"
-  local appimage_out="desktopApp/build/compose/appimage/vesti-beta.AppImage"
-  local metadata_out="desktopApp/build/compose/metadata.json"
+  local appimage_out="desktopApp/build/compose/appimage/vesti.AppImage"
+  local linux_metadata_out="desktopApp/build/compose/linux-update-metadata.json"
   local release_host="root@vestifeed.org"
   local release_dir="/srv/http/vestifeed.org/builds"
   local url_base="https://vestifeed.org/builds"
@@ -614,7 +608,7 @@ cmd_deploy() {
   fi
 
   local version_code="" version_name=""
-  local apk_sha256="" appimage_sha256=""
+  local appimage_sha256=""
 
   if [ -n "$deploy_android" ]; then
     if [ ! -f "$apk_path" ]; then
@@ -634,7 +628,6 @@ cmd_deploy() {
       echo "Error: could not read the version from $manifest_src" >&2
       return 1
     fi
-    apk_sha256=$(sha256sum "$apk_path" | cut -d' ' -f1)
   fi
 
   if [ -n "$deploy_linux" ]; then
@@ -658,35 +651,19 @@ cmd_deploy() {
       fi
     fi
     appimage_sha256=$(sha256sum "$appimage_out" | cut -d' ' -f1)
-  fi
-
-  if [ -n "$deploy_android$deploy_linux" ]; then
-    # One entry per package format, keyed by id the way geogallery publishes
-    # its builds, so an updater can ask for the package it runs from without
-    # the entries colliding. The checksums let it refuse a truncated or swapped
-    # download. Fetch the current server copy first so a single-platform deploy
-    # keeps the other platform's entry.
-    mkdir -p "$(dirname "$metadata_out")"
-    if [ "$deploy_upload" -eq 1 ]; then
-      if ! ssh "$release_host" "cat '$release_dir/metadata.json'" > "$metadata_out" 2>/dev/null; then
-        echo '{}' > "$metadata_out"
-      fi
-    elif [ ! -f "$metadata_out" ]; then
-      echo '{}' > "$metadata_out"
-    fi
-    if [ -n "$deploy_android" ]; then
-      write_metadata_entry "$metadata_out" "android" \
-        "$version_code" "$version_name" "$build_time" "$apk_sha256" "$url_base/vesti.apk"
-    fi
-    if [ -n "$deploy_linux" ]; then
-      write_metadata_entry "$metadata_out" "appimage-beta" \
-        "$version_code" "$version_name" "$build_time" "$appimage_sha256" "$url_base/vesti-beta.AppImage"
-    fi
+    write_update_metadata "$linux_metadata_out" \
+      "$version_code" "$version_name" "$build_time" "$appimage_sha256" "$url_base/vesti.AppImage"
   fi
 
   if [ "$deploy_upload" -eq 0 ]; then
     if [ -n "$deploy_android$deploy_linux" ]; then
-      echo "Built the selected packages (not deployed); metadata at $metadata_out."
+      echo "Built the selected packages (not deployed)."
+      if [ -n "$deploy_android" ]; then
+        echo "Android update metadata: $manifest_src"
+      fi
+      if [ -n "$deploy_linux" ]; then
+        echo "Linux update metadata: $linux_metadata_out"
+      fi
     elif [ -n "$deploy_webapp" ]; then
       echo "Built the selected packages (not deployed)."
     else
@@ -703,18 +680,22 @@ cmd_deploy() {
     echo "Uploading the packages and metadata to vestifeed.org..."
     ssh "$release_host" "mkdir -p '$release_dir'"
     # Renamed on the way out: the local build outputs carry Gradle's names, but
-    # the download links point at vesti.apk, vesti-beta.AppImage and
-    # android-update-metadata.json.
-    # The metadata goes last: installed builds fetch it before a download, so
-    # it must never name a file that is only half there.
+    # the download links point at vesti.apk and vesti.AppImage.
+    # Each platform's metadata goes after all packages: installed builds fetch
+    # it before a download, so it must never name a file that is only half
+    # there.
     if [ -n "$deploy_android" ]; then
       rsync -avz "$apk_path" "$release_host:$release_dir/vesti.apk"
+    fi
+    if [ -n "$deploy_linux" ]; then
+      rsync -avz --chmod=F755 "$appimage_out" "$release_host:$release_dir/vesti.AppImage"
+    fi
+    if [ -n "$deploy_android" ]; then
       rsync -avz "$manifest_src" "$release_host:$release_dir/android-update-metadata.json"
     fi
     if [ -n "$deploy_linux" ]; then
-      rsync -avz --chmod=F755 "$appimage_out" "$release_host:$release_dir/vesti-beta.AppImage"
+      rsync -avz "$linux_metadata_out" "$release_host:$release_dir/linux-update-metadata.json"
     fi
-    rsync -avz "$metadata_out" "$release_host:$release_dir/metadata.json"
   fi
 
   if [ -n "$deploy_website" ]; then

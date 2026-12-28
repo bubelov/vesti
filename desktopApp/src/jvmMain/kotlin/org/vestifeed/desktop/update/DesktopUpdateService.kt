@@ -19,16 +19,15 @@ import kotlinx.coroutines.withContext
 import org.vestifeed.desktop.dataDirectory
 import org.vestifeed.ui.updates.UpdateInstallResult
 import org.vestifeed.ui.updates.UpdateService
-import org.vestifeed.update.APPIMAGE_BETA_ID
 import org.vestifeed.update.UpdateManifest
-import org.vestifeed.update.parseBuildMetadata
+import org.vestifeed.update.parseUpdateManifest
 
 /**
- * The Linux AppImage's self-update channel: it reads the `appimage-beta` entry
- * of the published metadata and, when the entry describes a newer build,
- * downloads it beside the running AppImage, verifies its SHA-256, and replaces
- * the file. The caller then closes the app, which is what lets the replacement
- * run; the updater starts it meanwhile, waiting for this process to exit first.
+ * The Linux AppImage's self-update channel: it reads the published Linux update
+ * metadata and, when it describes a newer build, downloads the AppImage beside
+ * the running one, verifies its SHA-256, and replaces the file. The caller then
+ * closes the app, which is what lets the replacement run; the updater starts it
+ * meanwhile, waiting for this process to exit first.
  *
  * The AppImage runtime exposes the file it mounted as `APPIMAGE`, which is the
  * only reliable way back to the installed file: the running process itself is
@@ -71,7 +70,7 @@ class DesktopUpdateService(
             } finally {
                 connection.disconnect()
             }
-        }.getOrNull()?.let { parseBuildMetadata(it, APPIMAGE_BETA_ID) }
+        }.getOrNull()?.let(::parseUpdateManifest)
     }
 
     override fun isDismissed(buildTime: Long): Boolean = readDismissed() == buildTime
@@ -224,8 +223,8 @@ class DesktopUpdateService(
     }.getOrNull()
 
     companion object {
-        /** Where the published metadata lives; one entry per package format. */
-        const val UPDATE_METADATA_URL = "https://vestifeed.org/builds/metadata.json"
+        /** Where the standalone Linux AppImage update metadata lives. */
+        const val UPDATE_METADATA_URL = "https://vestifeed.org/builds/linux-update-metadata.json"
 
         /** The key [dismiss] writes, and [isDismissed] reads. */
         private const val DISMISSED_KEY = "dismissedBuildTime"
