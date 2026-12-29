@@ -214,4 +214,12 @@
         <item quantity="two">לפני %1$d שעות</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Can not find entry with id %1$s</string>
+    <string name="diagnostics">אבחון</string>
+    <string name="image_cache">מטמון תמונות</string>
+    <string name="audio_cache">מטמון אודיו</string>
+    <string name="disk_cache">מטמון דיסק</string>
+    <string name="memory_cache">מטמון זיכרון</string>
+    <string name="location">מיקום</string>
+    <string name="entries">רשומות</string>
+    <string name="files">קבצים</string>
 </resources>

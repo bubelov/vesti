@@ -216,4 +216,12 @@
         <item quantity="other">%1$d часов назад</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Не удалось найти запись с идентификатором %1$s</string>
+    <string name="diagnostics">Диагностика</string>
+    <string name="image_cache">Кэш изображений</string>
+    <string name="audio_cache">Кэш аудио</string>
+    <string name="disk_cache">Кэш на диске</string>
+    <string name="memory_cache">Кэш в памяти</string>
+    <string name="location">Расположение</string>
+    <string name="entries">Записи</string>
+    <string name="files">Файлы</string>
 </resources>

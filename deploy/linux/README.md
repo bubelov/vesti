@@ -74,7 +74,7 @@ development runs hide the update UI.
   Settings → About → "Check for updates". Settings also shows the current
   version label. A dismissed prompt is remembered per build time in
   `updates.properties` (`dismissedBuildTime`) under the user data directory
-  (`$XDG_DATA_HOME/Vesti` or `~/.local/share/Vesti`).
+  (`$XDG_DATA_HOME/vesti` or `~/.local/share/vesti`).
 
 ### Install and restart
 

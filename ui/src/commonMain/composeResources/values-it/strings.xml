@@ -212,4 +212,12 @@
         <item quantity="other">%1$d ore fa</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Non è possibile trovare una voce con identificativo %1$s</string>
+    <string name="diagnostics">Diagnostica</string>
+    <string name="image_cache">Cache delle immagini</string>
+    <string name="audio_cache">Cache audio</string>
+    <string name="disk_cache">Cache del disco</string>
+    <string name="memory_cache">Cache di memoria</string>
+    <string name="location">Posizione</string>
+    <string name="entries">Voci</string>
+    <string name="files">File</string>
 </resources>

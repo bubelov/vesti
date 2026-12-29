@@ -34,6 +34,7 @@ import org.vestifeed.desktop.update.DesktopUpdateService
 import org.vestifeed.ui.BackupFileResult
 import org.vestifeed.ui.SaveFileResult
 import org.vestifeed.ui.VestiPlatform
+import org.vestifeed.ui.diagnostics.DiskCacheStats
 import org.vestifeed.ui.updates.UpdateService
 
 /**
@@ -178,12 +179,19 @@ class DesktopVestiPlatform(
         }
     }
 
+    override val imageCacheDirectory: String?
+        get() = imageCacheDirectoryFile().absolutePath
+
+    override suspend fun audioCacheStats(): DiskCacheStats? = withContext(Dispatchers.IO) {
+        directoryStats(audioCacheDirectory())
+    }
+
     override suspend fun cacheAudio(url: String, onProgress: (Double?) -> Unit): String? =
         withContext(Dispatchers.IO) {
-            // Per-user cache under the app data directory, not a predictable
-            // shared /tmp directory another local user could pre-populate or
-            // symlink.
-            val dir = File(dataDirectory(), "audio-cache").apply { mkdirs() }
+            // Per-user cache under the platform cache directory, not a
+            // predictable shared /tmp directory another local user could
+            // pre-populate or symlink.
+            val dir = audioCacheDirectory().apply { mkdirs() }
             downloadToFile(url, File(dir, audioFileName(url)), onProgress)
         }
 
@@ -289,6 +297,31 @@ private fun JFileChooser.scaleSwingContent(scale: Float) {
 private fun activeWindow(): Window? =
     Window.getWindows().firstOrNull { it.isActive && it.isShowing }
         ?: Window.getWindows().firstOrNull { it.isShowing }
+
+/** Coil's disk cache directory, created before the loader measures free space. */
+private fun imageCacheDirectoryFile(): File =
+    File(cacheDirectory(), "coil3_disk_cache").apply { mkdirs() }
+
+private fun audioCacheDirectory(): File = File(cacheDirectory(), "audio")
+
+/** Counts the files and bytes in a cache directory, tolerating a missing one. */
+private fun directoryStats(directory: File): DiskCacheStats {
+    var files = 0L
+    var bytes = 0L
+    if (directory.isDirectory) {
+        directory.walkTopDown()
+            .filter { it.isFile }
+            .forEach {
+                files++
+                bytes += it.length()
+            }
+    }
+    return DiskCacheStats(
+        path = directory.absolutePath,
+        usedBytes = bytes,
+        fileCount = files,
+    )
+}
 
 /** A stable cache file name for [url], keeping the audio extension. */
 private fun audioFileName(url: String): String {

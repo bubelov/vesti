@@ -58,4 +58,10 @@ class DbStatsFormattingTest {
         assertEquals("1.6 s", formatSyncDuration(1_620.milliseconds))
         assertEquals("1m 5s", formatSyncDuration(65.seconds))
     }
+
+    @Test
+    fun cacheUsage_showsTheLimitOnlyWhenThereIsOne() {
+        assertEquals("1.5 KB", cacheUsage(1_536, null))
+        assertEquals("1.5 KB / 1.0 GB", cacheUsage(1_536, 1_073_741_824))
+    }
 }

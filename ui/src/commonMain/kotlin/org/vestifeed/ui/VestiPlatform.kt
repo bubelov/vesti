@@ -1,5 +1,6 @@
 package org.vestifeed.ui
 
+import org.vestifeed.ui.diagnostics.DiskCacheStats
 import org.vestifeed.ui.updates.UpdateService
 
 /** The outcome of asking the user to open a Vesti backup file. */
@@ -120,6 +121,20 @@ interface VestiPlatform {
      * file chooser and the browser a file input element.
      */
     suspend fun openBackupFile(): BackupFileResult = BackupFileResult.Failed(null)
+
+    /**
+     * The directory Coil keeps its disk cache in, or null when the host has no
+     * filesystem cache (the browser). Hosts that return a path create the
+     * directory before returning it: Coil measures free space when the loader
+     * is built and a missing directory silently lowers its cache limit.
+     */
+    val imageCacheDirectory: String? get() = null
+
+    /**
+     * Reads the audio enclosure cache owned by [cacheAudio]. Null on hosts that
+     * do not keep a filesystem audio cache (the browser streams directly).
+     */
+    suspend fun audioCacheStats(): DiskCacheStats? = null
 
     /**
      * Makes the audio enclosure at [url] available for playback, downloading it

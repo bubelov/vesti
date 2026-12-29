@@ -212,4 +212,12 @@
         <item quantity="other">há %1$d horas</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Não foi possível encontrar entrada com a ID %1$s</string>
+    <string name="diagnostics">Diagnóstico</string>
+    <string name="image_cache">Cache de imagens</string>
+    <string name="audio_cache">Cache de áudio</string>
+    <string name="disk_cache">Cache de disco</string>
+    <string name="memory_cache">Cache de memória</string>
+    <string name="location">Localização</string>
+    <string name="entries">Entradas</string>
+    <string name="files">Arquivos</string>
 </resources>

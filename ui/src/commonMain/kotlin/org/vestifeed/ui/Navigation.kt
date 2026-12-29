@@ -31,6 +31,9 @@ sealed interface Screen {
 
     /** Read-only database and sync diagnostics, opened from Settings. */
     data object DbStats : Screen
+
+    /** Read-only image and audio cache diagnostics, opened from Settings. */
+    data object Diagnostics : Screen
 }
 
 /** The entries-tab variants, mirroring the old `EntriesFilter`. */

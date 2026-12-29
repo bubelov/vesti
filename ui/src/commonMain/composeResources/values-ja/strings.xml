@@ -210,4 +210,12 @@
         <item quantity="other">%1$d 時間前</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Can not find entry with id %1$s</string>
+    <string name="diagnostics">診断</string>
+    <string name="image_cache">画像キャッシュ</string>
+    <string name="audio_cache">音声キャッシュ</string>
+    <string name="disk_cache">ディスクキャッシュ</string>
+    <string name="memory_cache">メモリキャッシュ</string>
+    <string name="location">場所</string>
+    <string name="entries">エントリ</string>
+    <string name="files">ファイル</string>
 </resources>

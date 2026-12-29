@@ -212,4 +212,12 @@
         <item quantity="other">%1$d ساعت پیش</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">مدخل با شناسهٔ %1$s یافت نشد</string>
+    <string name="diagnostics">تشخیص‌ها</string>
+    <string name="image_cache">حافظه نهان تصاویر</string>
+    <string name="audio_cache">حافظه نهان صوتی</string>
+    <string name="disk_cache">حافظه نهان دیسک</string>
+    <string name="memory_cache">حافظه نهان رم</string>
+    <string name="location">مکان</string>
+    <string name="entries">ورودی‌ها</string>
+    <string name="files">فایل‌ها</string>
 </resources>

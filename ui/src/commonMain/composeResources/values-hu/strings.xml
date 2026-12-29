@@ -212,4 +212,12 @@
         <item quantity="other">%1$d órája</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Nem található bejegyzés %1$s azonosítóval</string>
+    <string name="diagnostics">Diagnosztika</string>
+    <string name="image_cache">Képgyorsítótár</string>
+    <string name="audio_cache">Hanggyorsítótár</string>
+    <string name="disk_cache">Lemezgyorsítótár</string>
+    <string name="memory_cache">Memóriagyorsítótár</string>
+    <string name="location">Hely</string>
+    <string name="entries">Bejegyzések</string>
+    <string name="files">Fájlok</string>
 </resources>

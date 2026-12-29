@@ -212,4 +212,12 @@
         <item quantity="other">%1$d saat önce</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Can not find entry with id %1$s</string>
+    <string name="diagnostics">Tanılama</string>
+    <string name="image_cache">Görsel önbelleği</string>
+    <string name="audio_cache">Ses önbelleği</string>
+    <string name="disk_cache">Disk önbelleği</string>
+    <string name="memory_cache">Bellek önbelleği</string>
+    <string name="location">Konum</string>
+    <string name="entries">Girdiler</string>
+    <string name="files">Dosyalar</string>
 </resources>

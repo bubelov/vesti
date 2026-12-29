@@ -56,6 +56,7 @@ import org.vestifeed.ui.resources.bookmark
 import org.vestifeed.ui.resources.browse_curated_feeds
 import org.vestifeed.ui.resources.curated_feeds
 import org.vestifeed.ui.resources.database_statistics
+import org.vestifeed.ui.resources.diagnostics
 import org.vestifeed.ui.resources.entry
 import org.vestifeed.ui.resources.error
 import org.vestifeed.ui.resources.export_opml
@@ -91,6 +92,7 @@ import org.vestifeed.ui.screens.AuthScreen
 import org.vestifeed.ui.screens.CuratedCollectionScreen
 import org.vestifeed.ui.screens.CuratedCollectionsScreen
 import org.vestifeed.ui.screens.DbStatsScreen
+import org.vestifeed.ui.screens.DiagnosticsScreen
 import org.vestifeed.ui.screens.EntriesScreen
 import org.vestifeed.ui.screens.EntryListShortcuts
 import org.vestifeed.ui.screens.EntryReaderShortcuts
@@ -130,7 +132,7 @@ fun VestiApp(
         else AppState(platform, database, scope, userAgent)
     }
 
-    VestiImageLoader(userAgent)
+    VestiImageLoader(userAgent, diskCacheDirectory = platform.imageCacheDirectory)
     var connectError by remember { mutableStateOf<Throwable?>(null) }
     LaunchedEffect(Unit) {
         try {
@@ -256,6 +258,7 @@ private fun MainScaffold(state: AppState, screen: Screen) {
                     Screen.Podcasts -> PodcastsScreen(state)
                     Screen.Settings -> SettingsScreen(state)
                     Screen.DbStats -> DbStatsScreen(state)
+                    Screen.Diagnostics -> DiagnosticsScreen(state)
                     else -> Unit
                 }
             }
@@ -354,6 +357,7 @@ private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
         Screen.Podcasts -> stringResource(Res.string.podcasts)
         Screen.Settings -> stringResource(Res.string.settings)
         Screen.DbStats -> stringResource(Res.string.database_statistics)
+        Screen.Diagnostics -> stringResource(Res.string.diagnostics)
         else -> stringResource(Res.string.app_name)
     }
 

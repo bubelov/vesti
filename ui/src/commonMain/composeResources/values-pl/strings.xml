@@ -216,4 +216,12 @@
         <item quantity="other">%1$d godzin temu</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Nie można znaleźć wpisu o id %1$s</string>
+    <string name="diagnostics">Diagnostyka</string>
+    <string name="image_cache">Pamięć podręczna obrazów</string>
+    <string name="audio_cache">Pamięć podręczna audio</string>
+    <string name="disk_cache">Pamięć podręczna dysku</string>
+    <string name="memory_cache">Pamięć podręczna pamięci</string>
+    <string name="location">Lokalizacja</string>
+    <string name="entries">Wpisy</string>
+    <string name="files">Pliki</string>
 </resources>

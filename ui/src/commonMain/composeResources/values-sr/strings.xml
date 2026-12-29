@@ -214,4 +214,12 @@
         <item quantity="other">pre %1$d sati</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Can not find entry with id %1$s</string>
+    <string name="diagnostics">Дијагностика</string>
+    <string name="image_cache">Кеш слика</string>
+    <string name="audio_cache">Кеш звука</string>
+    <string name="disk_cache">Кеш на диску</string>
+    <string name="memory_cache">Кеш у меморији</string>
+    <string name="location">Локација</string>
+    <string name="entries">Ставке</string>
+    <string name="files">Датотеке</string>
 </resources>

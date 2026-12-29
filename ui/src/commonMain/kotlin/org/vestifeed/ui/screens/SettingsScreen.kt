@@ -77,6 +77,7 @@ import org.vestifeed.ui.resources.database_statistics
 import org.vestifeed.ui.resources.deepseek_api_key
 import org.vestifeed.ui.resources.deepseek_api_key_description
 import org.vestifeed.ui.resources.deepseek_api_key_hint
+import org.vestifeed.ui.resources.diagnostics
 import org.vestifeed.ui.resources.entry_layout
 import org.vestifeed.ui.resources.export_database
 import org.vestifeed.ui.resources.fetch_news_in_background
@@ -257,6 +258,12 @@ fun SettingsScreen(state: AppState) {
                     glyph = MaterialSymbols.Dns,
                     label = stringResource(Res.string.database_statistics),
                     onClick = { state.navigate(Screen.DbStats) },
+                )
+                SettingDivider()
+                SettingAction(
+                    glyph = MaterialSymbols.Memory,
+                    label = stringResource(Res.string.diagnostics),
+                    onClick = { state.navigate(Screen.Diagnostics) },
                 )
                 SettingDivider()
                 SettingAction(

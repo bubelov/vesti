@@ -210,4 +210,12 @@
         <item quantity="other">%1$d 小时前</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">找不到 ID 为 %1$s 的条目</string>
+    <string name="diagnostics">诊断</string>
+    <string name="image_cache">图片缓存</string>
+    <string name="audio_cache">音频缓存</string>
+    <string name="disk_cache">磁盘缓存</string>
+    <string name="memory_cache">内存缓存</string>
+    <string name="location">位置</string>
+    <string name="entries">条目</string>
+    <string name="files">文件</string>
 </resources>

@@ -220,4 +220,12 @@
         <item quantity="zero">قبل %1$d ساعة</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">لا يمكن العثور على المدخل بمعرف %1$s</string>
+    <string name="diagnostics">التشخيص</string>
+    <string name="image_cache">ذاكرة التخزين المؤقت للصور</string>
+    <string name="audio_cache">ذاكرة التخزين المؤقت للصوت</string>
+    <string name="disk_cache">ذاكرة التخزين المؤقت للقرص</string>
+    <string name="memory_cache">ذاكرة التخزين المؤقت للذاكرة</string>
+    <string name="location">الموقع</string>
+    <string name="entries">الإدخالات</string>
+    <string name="files">الملفات</string>
 </resources>

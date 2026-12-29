@@ -20,6 +20,7 @@ import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.vestifeed.ui.diagnostics.DiskCacheStats
 import org.vestifeed.ui.playback.PlaybackSession
 import org.vestifeed.ui.updates.AndroidUpdateService
 import org.vestifeed.ui.updates.UpdateService
@@ -180,6 +181,28 @@ class AndroidVestiPlatform(
                 BackupFileResult.Failed(t.message)
             }
         }
+    }
+
+    override val imageCacheDirectory: String?
+        get() = File(context.cacheDir, "coil3_disk_cache").apply { mkdirs() }.absolutePath
+
+    override suspend fun audioCacheStats(): DiskCacheStats? = withContext(Dispatchers.IO) {
+        val directory = File(context.cacheDir, "audio")
+        var files = 0L
+        var bytes = 0L
+        if (directory.isDirectory) {
+            directory.walkTopDown()
+                .filter { it.isFile }
+                .forEach {
+                    files++
+                    bytes += it.length()
+                }
+        }
+        DiskCacheStats(
+            path = directory.absolutePath,
+            usedBytes = bytes,
+            fileCount = files,
+        )
     }
 
     override suspend fun cacheAudio(url: String, onProgress: (Double?) -> Unit): String? =

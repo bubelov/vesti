@@ -212,4 +212,12 @@
         <item quantity="other">%1$d uur gelede</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Can not find entry with id %1$s</string>
+    <string name="diagnostics">Diagnostiek</string>
+    <string name="image_cache">Beeldkas</string>
+    <string name="audio_cache">Oudiokas</string>
+    <string name="disk_cache">Skyfkas</string>
+    <string name="memory_cache">Geheuekas</string>
+    <string name="location">Ligging</string>
+    <string name="entries">Inskrywings</string>
+    <string name="files">Lêers</string>
 </resources>

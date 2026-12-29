@@ -212,4 +212,12 @@
         <item quantity="other">för %1$d timmar sedan</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Kan inte hitta inlägg med id %1$s</string>
+    <string name="diagnostics">Diagnostik</string>
+    <string name="image_cache">Bildcache</string>
+    <string name="audio_cache">Ljudcache</string>
+    <string name="disk_cache">Diskcache</string>
+    <string name="memory_cache">Minnescache</string>
+    <string name="location">Plats</string>
+    <string name="entries">Poster</string>
+    <string name="files">Filer</string>
 </resources>

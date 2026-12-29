@@ -212,4 +212,12 @@
         <item quantity="other">πριν %1$d ώρες</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Can not find entry with id %1$s</string>
+    <string name="diagnostics">Διαγνωστικά</string>
+    <string name="image_cache">Προσωρινή μνήμη εικόνων</string>
+    <string name="audio_cache">Προσωρινή μνήμη ήχου</string>
+    <string name="disk_cache">Προσωρινή μνήμη δίσκου</string>
+    <string name="memory_cache">Προσωρινή μνήμη RAM</string>
+    <string name="location">Τοποθεσία</string>
+    <string name="entries">Καταχωρήσεις</string>
+    <string name="files">Αρχεία</string>
 </resources>

@@ -212,4 +212,12 @@
         <item quantity="other">%1$d uur geleden</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Kan invoer met id %1$s niet vinden</string>
+    <string name="diagnostics">Diagnostiek</string>
+    <string name="image_cache">Afbeeldingscache</string>
+    <string name="audio_cache">Audiocache</string>
+    <string name="disk_cache">Schijfcache</string>
+    <string name="memory_cache">Geheugencache</string>
+    <string name="location">Locatie</string>
+    <string name="entries">Items</string>
+    <string name="files">Bestanden</string>
 </resources>

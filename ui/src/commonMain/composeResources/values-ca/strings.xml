@@ -212,4 +212,12 @@
         <item quantity="other">fa %1$d hores</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Can not find entry with id %1$s</string>
+    <string name="diagnostics">Diagnòstics</string>
+    <string name="image_cache">Memòria cau d'imatges</string>
+    <string name="audio_cache">Memòria cau d'àudio</string>
+    <string name="disk_cache">Memòria cau de disc</string>
+    <string name="memory_cache">Memòria cau de memòria</string>
+    <string name="location">Ubicació</string>
+    <string name="entries">Entrades</string>
+    <string name="files">Fitxers</string>
 </resources>

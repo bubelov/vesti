@@ -5,10 +5,13 @@ import coil3.PlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Size
+import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
@@ -44,6 +47,36 @@ class ImageLoaderComponentsTest {
             )
         assertEquals(80, success.image.width)
         assertEquals(36, success.image.height)
+    }
+
+    @Test
+    fun configuredDiskCacheUsesTheGivenDirectoryAndRaisedLimit() {
+        val tempDir = Files.createTempDirectory("vesti-image-cache").toFile()
+        val cacheDir = File(tempDir, "coil3_disk_cache").apply { mkdirs() }
+        val loader = ImageLoader.Builder(PlatformContext.INSTANCE)
+            .components { vestiImageLoaderComponents(userAgent = "vesti-test") }
+            .withVestiImageDiskCache(cacheDir.absolutePath)
+            .build()
+        try {
+            val diskCache = loader.diskCache ?: fail("expected a configured disk cache")
+            assertEquals(
+                cacheDir.absoluteFile,
+                File(diskCache.directory.toString()).absoluteFile,
+            )
+            // Coil computes 2% of free space; only a missing directory falls to
+            // the 10 MiB minimum, so a normal filesystem must be above it.
+            assertTrue(
+                diskCache.maxSize > 10L * 1024 * 1024,
+                "expected a limit above 10 MiB, got ${diskCache.maxSize}",
+            )
+            assertTrue(
+                diskCache.maxSize <= IMAGE_DISK_CACHE_MAX_BYTES,
+                "expected the raised upper bound, got ${diskCache.maxSize}",
+            )
+        } finally {
+            loader.shutdown()
+            tempDir.deleteRecursively()
+        }
     }
 }
 

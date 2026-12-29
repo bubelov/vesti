@@ -214,4 +214,12 @@
         <item quantity="other">acum %1$d ore</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Intrarea cu id %1$s nu a fost găsită</string>
+    <string name="diagnostics">Diagnosticare</string>
+    <string name="image_cache">Cache imagini</string>
+    <string name="audio_cache">Cache audio</string>
+    <string name="disk_cache">Cache disc</string>
+    <string name="memory_cache">Cache memorie</string>
+    <string name="location">Locație</string>
+    <string name="entries">Intrări</string>
+    <string name="files">Fișiere</string>
 </resources>

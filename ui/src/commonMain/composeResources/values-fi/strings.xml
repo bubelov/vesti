@@ -212,4 +212,12 @@
         <item quantity="other">%1$d tuntia sitten</item>
     </plurals>
     <string name="cannot_find_entry_with_id_s">Tunnusta %1$s ei löytynyt</string>
+    <string name="diagnostics">Diagnostiikka</string>
+    <string name="image_cache">Kuvavälimuisti</string>
+    <string name="audio_cache">Äänivälimuisti</string>
+    <string name="disk_cache">Levyvälimuisti</string>
+    <string name="memory_cache">Muistivälimuisti</string>
+    <string name="location">Sijainti</string>
+    <string name="entries">Merkinnät</string>
+    <string name="files">Tiedostot</string>
 </resources>
