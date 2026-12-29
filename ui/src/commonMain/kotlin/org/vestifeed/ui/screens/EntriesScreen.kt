@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,6 +71,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -150,6 +152,12 @@ private const val SwipeCommitFraction = 0.5f
  * felt broken.
  */
 private val SwipeEscapeVelocity = 125.dp
+
+/**
+ * How much of the previous viewport stays visible after a Page Up/Down press,
+ * matching the reader's page step so a page turn keeps a little context.
+ */
+private val PageScrollOverlap = 64.dp
 
 /**
  * How often to check for OG preview images downloaded by the background
@@ -252,6 +260,24 @@ internal fun EntriesScreen(
     }
 
     val entriesView = state.conf.entriesView
+    val pageScrollOverlap = with(LocalDensity.current) { PageScrollOverlap.toPx() }
+
+    fun scrollPage(direction: Float) {
+        val cards = entriesView == ConfTable.EntriesView.Cards
+        val viewportHeight = if (cards) {
+            gridState.layoutInfo.viewportSize.height
+        } else {
+            listState.layoutInfo.viewportSize.height
+        }
+        val step = (viewportHeight - pageScrollOverlap).coerceAtLeast(pageScrollOverlap)
+        scope.launch {
+            if (cards) {
+                gridState.animateScrollBy(direction * step)
+            } else {
+                listState.animateScrollBy(direction * step)
+            }
+        }
+    }
 
     // Wait for the post-sync reload to land before scrolling: when the list was
     // empty, the new rows do not exist yet. A request for an empty list is
@@ -405,6 +431,8 @@ internal fun EntriesScreen(
         shortcuts.toggleTopBookmark = {
             topmostVisibleEntry()?.let { onEntryBookmark(it) }
         }
+        shortcuts.pageUp = { scrollPage(-1f) }
+        shortcuts.pageDown = { scrollPage(1f) }
     }
     DisposableEffect(shortcuts) {
         onDispose { shortcuts.clear() }
@@ -441,6 +469,11 @@ internal fun EntriesScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 val swipesEnabled = maxWidth < SwipeMaxWidth
+                // Keep the content column centred while the scrollable itself
+                // fills the whole area between the app and navigation bars, so
+                // the wheel works in the side gutters too.
+                val gridSidePadding = ((maxWidth - GridMaxWidth) / 2).coerceAtLeast(0.dp) + 8.dp
+                val listSidePadding = ((maxWidth - ContentWidth) / 2).coerceAtLeast(0.dp) + 4.dp
 
                 when {
                     awaitingSync -> EmptyPullableContainer { SyncingUnreadState() }
@@ -470,8 +503,13 @@ internal fun EntriesScreen(
                     entriesView == ConfTable.EntriesView.Cards -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = GridMinCellWidth),
                         state = gridState,
-                        modifier = Modifier.widthIn(max = GridMaxWidth).fillMaxHeight(),
-                        contentPadding = PaddingValues(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = gridSidePadding,
+                            end = gridSidePadding,
+                            top = 8.dp,
+                            bottom = 8.dp,
+                        ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -505,8 +543,13 @@ internal fun EntriesScreen(
 
                     else -> LazyColumn(
                         state = listState,
-                        modifier = Modifier.widthIn(max = ContentWidth).fillMaxHeight(),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = listSidePadding,
+                            end = listSidePadding,
+                            top = 8.dp,
+                            bottom = 8.dp,
+                        ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(rows, key = { it.id }) { row ->

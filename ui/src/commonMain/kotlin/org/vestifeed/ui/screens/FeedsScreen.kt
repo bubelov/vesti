@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -315,17 +316,18 @@ fun FeedsScreen(state: AppState) {
         }
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = ContentWidth)
-                .fillMaxSize(),
-        ) {
-            if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sidePadding = ((maxWidth - ContentWidth) / 2).coerceAtLeast(0.dp)
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth()) {
+                    if (busy) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
 
-            message?.let { MessageBanner(it, messageIsError) }
+                    message?.let { MessageBanner(it, messageIsError) }
+                }
+            }
 
             if (feeds.isEmpty()) {
                 Box(
@@ -338,7 +340,10 @@ fun FeedsScreen(state: AppState) {
                     )
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(horizontal = sidePadding),
+                ) {
                     itemsIndexed(feeds, key = { _, feed -> feed.id }) { index, feed ->
                         FeedRow(
                             title = feed.title,

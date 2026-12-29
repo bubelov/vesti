@@ -23,6 +23,8 @@ internal fun interface KeyShortcutHandler {
 internal class EntryListShortcuts : KeyShortcutHandler {
     var markTopRead: (() -> Unit)? = null
     var toggleTopBookmark: (() -> Unit)? = null
+    var pageUp: (() -> Unit)? = null
+    var pageDown: (() -> Unit)? = null
 
     override fun handle(event: KeyEvent): Boolean = handleKey(event.key, event.type)
 
@@ -36,6 +38,8 @@ internal class EntryListShortcuts : KeyShortcutHandler {
         val action = when (key) {
             Key.Spacebar -> markTopRead
             Key.S, Key.B -> toggleTopBookmark
+            Key.PageUp -> pageUp
+            Key.PageDown -> pageDown
             else -> null
         } ?: return false
         action()
@@ -46,5 +50,7 @@ internal class EntryListShortcuts : KeyShortcutHandler {
     fun clear() {
         markTopRead = null
         toggleTopBookmark = null
+        pageUp = null
+        pageDown = null
     }
 }

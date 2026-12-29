@@ -5,6 +5,7 @@ package org.vestifeed.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -118,21 +119,31 @@ fun CuratedCollectionsScreen(state: AppState) {
             var selectedGroup by remember { mutableStateOf(CuratedGroup.Recommended) }
             val collections = result.catalog.inGroup(selectedGroup)
 
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = ContentWidth).fillMaxSize()) {
-                    SecondaryTabRow(selectedTabIndex = selectedGroup.ordinal) {
-                        CuratedGroup.entries.forEach { group ->
-                            Tab(
-                                selected = group == selectedGroup,
-                                onClick = { selectedGroup = group },
-                                text = { Text(stringResource(group.label())) },
-                            )
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val sidePadding = ((maxWidth - ContentWidth) / 2).coerceAtLeast(0.dp)
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.widthIn(max = ContentWidth).fillMaxWidth()) {
+                            SecondaryTabRow(selectedTabIndex = selectedGroup.ordinal) {
+                                CuratedGroup.entries.forEach { group ->
+                                    Tab(
+                                        selected = group == selectedGroup,
+                                        onClick = { selectedGroup = group },
+                                        text = { Text(stringResource(group.label())) },
+                                    )
+                                }
+                            }
                         }
                     }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                        contentPadding = PaddingValues(
+                            start = sidePadding,
+                            end = sidePadding,
+                            top = 8.dp,
+                            bottom = 8.dp,
+                        ),
                     ) {
                         item { CatalogIntro() }
                         items(collections, key = { it.id }) { collection ->
@@ -198,10 +209,16 @@ fun CuratedCollectionScreen(state: AppState, collectionId: String) {
                 }
             }
 
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val sidePadding = ((maxWidth - ContentWidth) / 2).coerceAtLeast(0.dp)
                 LazyColumn(
-                    modifier = Modifier.widthIn(max = ContentWidth).fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = sidePadding,
+                        end = sidePadding,
+                        top = 8.dp,
+                        bottom = 8.dp,
+                    ),
                 ) {
                     items(collection.feeds, key = { it.url }) { feed ->
                         CuratedFeedRow(

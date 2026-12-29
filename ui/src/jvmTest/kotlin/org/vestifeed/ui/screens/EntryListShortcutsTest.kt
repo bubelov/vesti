@@ -11,10 +11,14 @@ class EntryListShortcutsTest {
 
     private var read = 0
     private var bookmarked = 0
+    private var pageUps = 0
+    private var pageDowns = 0
 
     private val shortcuts = EntryListShortcuts().apply {
         markTopRead = { read++ }
         toggleTopBookmark = { bookmarked++ }
+        pageUp = { pageUps++ }
+        pageDown = { pageDowns++ }
     }
 
     private fun press(key: Key) = shortcuts.handleKey(key, KeyEventType.KeyDown)
@@ -60,9 +64,36 @@ class EntryListShortcutsTest {
     }
 
     @Test
+    fun pageUpScrollsUpAPage() {
+        assertTrue(press(Key.PageUp))
+        assertEquals(1, pageUps)
+        assertEquals(0, pageDowns)
+    }
+
+    @Test
+    fun pageDownScrollsDownAPage() {
+        assertTrue(press(Key.PageDown))
+        assertEquals(0, pageUps)
+        assertEquals(1, pageDowns)
+    }
+
+    @Test
+    fun pageKeysAreLeftAloneWithoutActions() {
+        shortcuts.pageUp = null
+        shortcuts.pageDown = null
+
+        assertFalse(press(Key.PageUp))
+        assertFalse(press(Key.PageDown))
+        assertEquals(0, pageUps)
+        assertEquals(0, pageDowns)
+    }
+
+    @Test
     fun keyUpIsLeftAlone() {
         assertFalse(shortcuts.handleKey(Key.Spacebar, KeyEventType.KeyUp))
         assertEquals(0, read)
+        assertFalse(shortcuts.handleKey(Key.PageDown, KeyEventType.KeyUp))
+        assertEquals(0, pageDowns)
     }
 
     @Test
@@ -70,14 +101,19 @@ class EntryListShortcutsTest {
         assertFalse(press(Key.Enter))
         assertEquals(0, read)
         assertEquals(0, bookmarked)
+        assertEquals(0, pageUps)
+        assertEquals(0, pageDowns)
     }
 
     @Test
-    fun clearingDropsBothActions() {
+    fun clearingDropsAllActions() {
         shortcuts.clear()
 
-        listOf(Key.Spacebar, Key.S, Key.B).forEach { assertFalse(press(it)) }
+        listOf(Key.Spacebar, Key.S, Key.B, Key.PageUp, Key.PageDown)
+            .forEach { assertFalse(press(it)) }
         assertEquals(0, read)
         assertEquals(0, bookmarked)
+        assertEquals(0, pageUps)
+        assertEquals(0, pageDowns)
     }
 }

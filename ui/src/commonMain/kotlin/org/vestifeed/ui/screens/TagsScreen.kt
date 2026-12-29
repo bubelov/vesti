@@ -2,10 +2,11 @@ package org.vestifeed.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,8 +59,9 @@ fun TagsScreen(state: AppState) {
         loading = false
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = ContentWidth).fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sidePadding = ((maxWidth - ContentWidth) / 2).coerceAtLeast(0.dp)
+        Box(Modifier.fillMaxSize()) {
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -72,7 +74,10 @@ fun TagsScreen(state: AppState) {
                     )
                 }
 
-                else -> LazyColumn(Modifier.fillMaxSize()) {
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = sidePadding),
+                ) {
                     items(tags, key = { it.id }) { tag ->
                         ListItem(
                             modifier = Modifier.clickable {

@@ -5,6 +5,7 @@ package org.vestifeed.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -295,101 +296,103 @@ internal fun EntryScreen(
             }
         }
 
-        Box(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val sidePadding = ((maxWidth - ReadingWidth) / 2).coerceAtLeast(0.dp)
             SelectionContainer {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = ReadingWidth)
-                        .fillMaxWidth()
-                        .fillMaxHeight()
-                        .onGloballyPositioned { containerTop = it.positionInRoot().y }
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 24.dp, vertical = 24.dp),
+                        .fillMaxSize()
+                        .verticalScroll(scrollState),
                 ) {
-                    Text(current.title, style = MaterialTheme.typography.headlineSmall)
-                    Spacer(Modifier.height(6.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = sidePadding)
+                            .onGloballyPositioned { containerTop = it.positionInRoot().y }
+                            .padding(horizontal = 24.dp, vertical = 24.dp),
+                    ) {
+                        Text(current.title, style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(6.dp))
 
-                    val meta = metaLine(
-                        current.authorName.takeIf { state.conf.showAuthorName }.orEmpty(),
-                        formatLocalizedDate(current.published, state.conf.language),
-                    )
-                    Text(
-                        meta,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-                    if (state.entryFullTextLoading || state.entryReportLoading) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(16.dp))
-                    }
-                    (state.entryReportError ?: state.entryFullTextError)?.let { error ->
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                        val meta = metaLine(
+                            current.authorName.takeIf { state.conf.showAuthorName }.orEmpty(),
+                            formatLocalizedDate(current.published, state.conf.language),
                         )
+                        Text(
+                            meta,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
                         Spacer(Modifier.height(16.dp))
-                    }
-                    if (blocks.isEmpty()) {
-                        Text(stringResource(Res.string.no_content), style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        blocks.forEachIndexed { blockIndex, block ->
-                            if (blockIndex > 0) {
-                                // A heading needs more air above it than the gap
-                                // that separates two paragraphs.
-                                Spacer(
-                                    Modifier.height(
-                                        if (block is EntryBlock.Heading) {
-                                            HeadingSpacing
-                                        } else {
-                                            BlockSpacing
-                                        },
-                                    ),
-                                )
-                            }
-                            when (block) {
-                                is EntryBlock.Prose -> {
-                                    val localMatches = matchesByBlock[blockIndex]
-                                    val currentLocal = globalMatches.getOrNull(currentMatch)
-                                        ?.takeIf { it.first == blockIndex }
-                                        ?.second
-                                        ?: -1
-                                    val annotated = paragraphAnnotatedString(
-                                        text = block.text,
-                                        links = block.links,
-                                        matches = localMatches,
-                                        currentMatch = currentLocal,
-                                        matchStyle = matchStyle,
-                                        currentStyle = currentStyle,
-                                        linkStyle = linkStyle,
-                                        resolveUrl = { resolveLink(it, state.entryHref) },
-                                        onOpenLink = {
-                                            state.platform.openUrl(
-                                                it,
-                                                state.conf.useBuiltInBrowser,
-                                            )
-                                        },
-                                    )
-                                    Text(
-                                        text = annotated,
-                                        style = when (block) {
-                                            is EntryBlock.Heading ->
-                                                headingStyle(block.level, bodyFontSize)
-                                            is EntryBlock.Paragraph -> bodyStyle
-                                        },
-                                        onTextLayout = { textLayouts[blockIndex] = it },
-                                        modifier = Modifier.onGloballyPositioned {
-                                            textTops[blockIndex] = it.positionInRoot().y
-                                        },
+                        if (state.entryFullTextLoading || state.entryReportLoading) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(16.dp))
+                        }
+                        (state.entryReportError ?: state.entryFullTextError)?.let { error ->
+                            Text(
+                                text = error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                        }
+                        if (blocks.isEmpty()) {
+                            Text(stringResource(Res.string.no_content), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            blocks.forEachIndexed { blockIndex, block ->
+                                if (blockIndex > 0) {
+                                    // A heading needs more air above it than the gap
+                                    // that separates two paragraphs.
+                                    Spacer(
+                                        Modifier.height(
+                                            if (block is EntryBlock.Heading) {
+                                                HeadingSpacing
+                                            } else {
+                                                BlockSpacing
+                                            },
+                                        ),
                                     )
                                 }
+                                when (block) {
+                                    is EntryBlock.Prose -> {
+                                        val localMatches = matchesByBlock[blockIndex]
+                                        val currentLocal = globalMatches.getOrNull(currentMatch)
+                                            ?.takeIf { it.first == blockIndex }
+                                            ?.second
+                                            ?: -1
+                                        val annotated = paragraphAnnotatedString(
+                                            text = block.text,
+                                            links = block.links,
+                                            matches = localMatches,
+                                            currentMatch = currentLocal,
+                                            matchStyle = matchStyle,
+                                            currentStyle = currentStyle,
+                                            linkStyle = linkStyle,
+                                            resolveUrl = { resolveLink(it, state.entryHref) },
+                                            onOpenLink = {
+                                                state.platform.openUrl(
+                                                    it,
+                                                    state.conf.useBuiltInBrowser,
+                                                )
+                                            },
+                                        )
+                                        Text(
+                                            text = annotated,
+                                            style = when (block) {
+                                                is EntryBlock.Heading ->
+                                                    headingStyle(block.level, bodyFontSize)
+                                                is EntryBlock.Paragraph -> bodyStyle
+                                            },
+                                            onTextLayout = { textLayouts[blockIndex] = it },
+                                            modifier = Modifier.onGloballyPositioned {
+                                                textTops[blockIndex] = it.positionInRoot().y
+                                            },
+                                        )
+                                    }
 
-                                is EntryBlock.Image -> EntryImage(block)
+                                    is EntryBlock.Image -> EntryImage(block)
+                                }
                             }
                         }
                     }
