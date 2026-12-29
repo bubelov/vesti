@@ -110,6 +110,9 @@
     <string name="signing_in">Connexion…</string>
     <string name="sign_in">Se connecter</string>
     <string name="continue_label">Continuer</string>
+    <string name="restore_from_backup">Restaurer depuis une sauvegarde</string>
+    <string name="restoring_backup">Restauration…</string>
+    <string name="could_not_restore_backup">Impossible de restaurer la sauvegarde</string>
     <string name="embedded_mode_experimental">Le mode intégré est expérimental</string>
     <string name="embedded_mode_warning_body">Vos données pourraient ne pas survivre aux mises à jour de l’application. Sauvegardez régulièrement vos flux en les exportant au format OPML.</string>
     <string name="title">Titre</string>
@@ -175,6 +178,9 @@
     <string name="data">Données</string>
     <string name="database">Base de données</string>
     <string name="database_statistics">Statistiques de la base de données</string>
+    <string name="export_database">Exporter la base de données</string>
+    <string name="database_exported">Base de données exportée</string>
+    <string name="could_not_export_database">Impossible d’exporter la base de données</string>
     <string name="duration">Durée</string>
     <string name="error">Erreur</string>
     <string name="failed">Échec</string>

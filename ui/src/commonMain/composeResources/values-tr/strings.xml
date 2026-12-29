@@ -110,6 +110,9 @@
     <string name="signing_in">Giriş yapılıyor…</string>
     <string name="sign_in">Giriş yap</string>
     <string name="continue_label">Devam et</string>
+    <string name="restore_from_backup">Yedekten geri yükle</string>
+    <string name="restoring_backup">Geri yükleniyor…</string>
+    <string name="could_not_restore_backup">Yedek geri yüklenemedi</string>
     <string name="embedded_mode_experimental">Gömülü mod deneyseldir</string>
     <string name="embedded_mode_warning_body">Verileriniz uygulama güncellemelerinden sonra korunmayabilir. Akışlarınızı düzenli olarak OPML olarak dışa aktararak yedekleyin.</string>
     <string name="title">Başlık</string>
@@ -175,6 +178,9 @@
     <string name="data">Veriler</string>
     <string name="database">Veritabanı</string>
     <string name="database_statistics">Veritabanı istatistikleri</string>
+    <string name="export_database">Veritabanını dışa aktar</string>
+    <string name="database_exported">Veritabanı dışa aktarıldı</string>
+    <string name="could_not_export_database">Veritabanı dışa aktarılamadı</string>
     <string name="duration">Süre</string>
     <string name="error">Hata</string>
     <string name="failed">Başarısız</string>

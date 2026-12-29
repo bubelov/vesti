@@ -110,6 +110,9 @@
     <string name="signing_in">Loggar in…</string>
     <string name="sign_in">Logga in</string>
     <string name="continue_label">Fortsätt</string>
+    <string name="restore_from_backup">Återställ från säkerhetskopia</string>
+    <string name="restoring_backup">Återställer…</string>
+    <string name="could_not_restore_backup">Kunde inte återställa säkerhetskopian</string>
     <string name="embedded_mode_experimental">Inbäddat läge är experimentellt</string>
     <string name="embedded_mode_warning_body">Dina data kanske inte överlever appuppdateringar. Säkerhetskopiera dina flöden regelbundet genom att exportera dem som OPML.</string>
     <string name="title">Titel</string>
@@ -175,6 +178,9 @@
     <string name="data">Data</string>
     <string name="database">Databas</string>
     <string name="database_statistics">Databasstatistik</string>
+    <string name="export_database">Exportera databas</string>
+    <string name="database_exported">Databasen exporterad</string>
+    <string name="could_not_export_database">Kunde inte exportera databasen</string>
     <string name="duration">Varaktighet</string>
     <string name="error">Fel</string>
     <string name="failed">Misslyckades</string>

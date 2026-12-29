@@ -2,6 +2,30 @@ package org.vestifeed.ui
 
 import org.vestifeed.ui.updates.UpdateService
 
+/** The outcome of asking the user to open a Vesti backup file. */
+sealed interface BackupFileResult {
+    /** The user picked a readable backup; [content] is the SQL script. */
+    data class Opened(val content: String) : BackupFileResult
+
+    /** The user dismissed the file picker. */
+    data object Cancelled : BackupFileResult
+
+    /** The file could not be read or decompressed. */
+    data class Failed(val message: String?) : BackupFileResult
+}
+
+/** How a request to save a text file ended. */
+enum class SaveFileResult {
+    /** The user picked a destination and the file was written. */
+    Saved,
+
+    /** The user dismissed the destination picker. */
+    Cancelled,
+
+    /** The save could not be completed (or this host has no file picker). */
+    Failed,
+}
+
 /**
  * The platform services the shared Compose UI needs from its host. Android
  * implements these with a Custom Tab / share intent; the browser target opens
@@ -80,6 +104,22 @@ interface VestiPlatform {
 
     /** Shares [text] through the platform share sheet. */
     fun shareText(text: String)
+
+    /**
+     * Gzips [content] and asks the user where to save it as [fileName].
+     * Android uses the Storage Access Framework document picker, desktop a
+     * save dialog, and the browser a download. The caller supplies a `.gz`
+     * file name; hosts that cannot compress fall back to the plain file name.
+     */
+    suspend fun saveGzippedTextFile(fileName: String, content: String): SaveFileResult = SaveFileResult.Failed
+
+    /**
+     * Asks the user to pick a Vesti backup file (`.sql` or gzipped `.sql.gz`)
+     * and returns its SQL script. The picker opens without leaving the app's
+     * current screen; Android uses the Storage Access Framework, desktop a
+     * file chooser and the browser a file input element.
+     */
+    suspend fun openBackupFile(): BackupFileResult = BackupFileResult.Failed(null)
 
     /**
      * Makes the audio enclosure at [url] available for playback, downloading it

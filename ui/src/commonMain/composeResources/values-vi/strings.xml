@@ -110,6 +110,9 @@
     <string name="signing_in">Đang đăng nhập…</string>
     <string name="sign_in">Đăng nhập</string>
     <string name="continue_label">Tiếp tục</string>
+    <string name="restore_from_backup">Khôi phục từ bản sao lưu</string>
+    <string name="restoring_backup">Đang khôi phục…</string>
+    <string name="could_not_restore_backup">Không thể khôi phục bản sao lưu</string>
     <string name="embedded_mode_experimental">Chế độ tích hợp đang trong giai đoạn thử nghiệm</string>
     <string name="embedded_mode_warning_body">Dữ liệu của bạn có thể không tồn tại sau các bản cập nhật ứng dụng. Hãy sao lưu nguồn cấp thường xuyên bằng cách xuất chúng dưới dạng OPML.</string>
     <string name="title">Tiêu đề</string>
@@ -175,6 +178,9 @@
     <string name="data">Dữ liệu</string>
     <string name="database">Cơ sở dữ liệu</string>
     <string name="database_statistics">Thống kê cơ sở dữ liệu</string>
+    <string name="export_database">Xuất cơ sở dữ liệu</string>
+    <string name="database_exported">Đã xuất cơ sở dữ liệu</string>
+    <string name="could_not_export_database">Không thể xuất cơ sở dữ liệu</string>
     <string name="duration">Thời lượng</string>
     <string name="error">Lỗi</string>
     <string name="failed">Thất bại</string>

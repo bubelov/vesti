@@ -57,6 +57,8 @@ kotlin {
         }
 
         androidMain.dependencies {
+            // ActivityResultLauncher for the system "save file" document picker.
+            implementation(libs.androidx.activity)
             implementation(libs.androidx.browser)
             // Podcast playback outside the activity: ExoPlayer owns the audio and
             // MediaSessionService keeps the process foreground with the screen

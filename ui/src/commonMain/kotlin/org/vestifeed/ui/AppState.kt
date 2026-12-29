@@ -19,6 +19,7 @@ import org.vestifeed.auth.AuthEvents
 import org.vestifeed.backend.backend
 import org.vestifeed.curated.CuratedCatalog
 import org.vestifeed.db.Database
+import org.vestifeed.db.databaseBackupFileName
 import org.vestifeed.db.table.ConfTable
 import org.vestifeed.db.table.FeedTable
 import org.vestifeed.platform.ioDispatcher
@@ -30,9 +31,12 @@ import org.vestifeed.ui.playback.PodcastPlayer
 import org.vestifeed.ui.resources.Res
 import org.vestifeed.ui.resources.allow_vesti_to_install_updates
 import org.vestifeed.ui.resources.could_not_check_for_updates
+import org.vestifeed.ui.resources.could_not_export_database
 import org.vestifeed.ui.resources.could_not_fetch_full_post
 import org.vestifeed.ui.resources.could_not_install_update
 import org.vestifeed.ui.resources.could_not_prepare_report
+import org.vestifeed.ui.resources.could_not_restore_backup
+import org.vestifeed.ui.resources.database_exported
 import org.vestifeed.ui.resources.report_sources
 import org.vestifeed.ui.resources.session_expired
 import org.vestifeed.ui.resources.you_are_up_to_date
@@ -544,6 +548,107 @@ class AppState(
     /** The latest manual check/install outcome, shown by the settings row. */
     var updateMessage by mutableStateOf<String?>(null)
         private set
+
+    /** True while a database backup is being dumped and saved. */
+    var exportingDatabase by mutableStateOf(false)
+        private set
+
+    /** The outcome line under the "Export database" row. */
+    var databaseExportMessage by mutableStateOf<String?>(null)
+        private set
+
+    /** True while a backup file is being picked and restored. */
+    var restoringBackup by mutableStateOf(false)
+        private set
+
+    /** Why the last restore failed, shown on the sign-in screen. */
+    var restoreError by mutableStateOf<String?>(null)
+
+    /**
+     * Lets the reader pick a backup file from the sign-in screen and replaces
+     * the local database with it. A configured backup goes straight into the
+     * app; an empty or unconfigured one stays on the sign-in screen.
+     */
+    fun restoreBackup() {
+        if (restoringBackup) return
+        restoringBackup = true
+        restoreError = null
+        scope.launch {
+            try {
+                when (val picked = platform.openBackupFile()) {
+                    is BackupFileResult.Cancelled -> Unit
+                    is BackupFileResult.Failed -> {
+                        restoreError = picked.message?.takeIf { it.isNotBlank() }
+                            ?.let { "${getString(Res.string.could_not_restore_backup)}: $it" }
+                            ?: getString(Res.string.could_not_restore_backup)
+                    }
+                    is BackupFileResult.Opened -> {
+                        withDb { db.restoreBackup(picked.content) }
+                        conf = withDb { db.conf.select() }
+                        withDb {
+                            refreshUnreadCount()
+                            refreshBookmarkedCount()
+                            refreshHasPodcasts()
+                        }
+                        authNotice = null
+                        AuthEvents.reset()
+                        backStack.clear()
+                        if (conf.isConfigured) {
+                            screen = defaultTab()
+                            applyBackgroundSync()
+                            if (conf.syncOnStartup) {
+                                sync.runInBackground(SyncReason.Startup)
+                            }
+                        } else {
+                            screen = Screen.Auth
+                        }
+                    }
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                println("vesti: could not restore the database: $t")
+                restoreError = t.message?.takeIf { it.isNotBlank() }
+                    ?.let { "${getString(Res.string.could_not_restore_backup)}: $it" }
+                    ?: getString(Res.string.could_not_restore_backup)
+            } finally {
+                restoringBackup = false
+            }
+        }
+    }
+
+    /**
+     * Dumps the whole local database, gzips the SQL script in the host, and
+     * asks the host to save it as a local file. The dump includes stored
+     * credentials, on the assumption that the user is saving it somewhere only
+     * they can access; cloud backups will add encryption when they arrive.
+     */
+    fun exportDatabase() {
+        if (exportingDatabase) return
+        exportingDatabase = true
+        databaseExportMessage = null
+        scope.launch {
+            val result = try {
+                val dump = withDb { db.exportBackup() }
+                platform.saveGzippedTextFile(
+                    fileName = databaseBackupFileName(),
+                    content = dump,
+                )
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                println("vesti: could not export the database: $t")
+                SaveFileResult.Failed
+            } finally {
+                exportingDatabase = false
+            }
+            databaseExportMessage = when (result) {
+                SaveFileResult.Saved -> getString(Res.string.database_exported)
+                SaveFileResult.Cancelled -> null
+                SaveFileResult.Failed -> getString(Res.string.could_not_export_database)
+            }
+        }
+    }
 
     /**
      * Looks for a newer build on the update channel. An available build opens

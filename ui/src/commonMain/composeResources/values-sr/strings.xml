@@ -110,6 +110,9 @@
     <string name="signing_in">Пријављивање…</string>
     <string name="sign_in">Пријави се</string>
     <string name="continue_label">Настави</string>
+    <string name="restore_from_backup">Врати из резервне копије</string>
+    <string name="restoring_backup">Враћање…</string>
+    <string name="could_not_restore_backup">Није могуће вратити резервну копију</string>
     <string name="embedded_mode_experimental">Уграђени режим је експерименталан</string>
     <string name="embedded_mode_warning_body">Ваши подаци можда неће преживети ажурирања апликације. Редовно правите резервне копије извора извозом у OPML.</string>
     <string name="title">Наслов</string>
@@ -175,6 +178,9 @@
     <string name="data">Подаци</string>
     <string name="database">База података</string>
     <string name="database_statistics">Статистика базе података</string>
+    <string name="export_database">Извези базу података</string>
+    <string name="database_exported">База података је извезена</string>
+    <string name="could_not_export_database">Није могуће извести базу података</string>
     <string name="duration">Трајање</string>
     <string name="error">Грешка</string>
     <string name="failed">Неуспешно</string>

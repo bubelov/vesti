@@ -711,6 +711,44 @@ class Database(private val driver: SQLiteDriver, val path: String) {
     suspend fun readStats(): DbStats = DbStatsReader(conn).read()
 
     /**
+     * Exports a complete SQL backup of the database. The dump runs inside one
+     * transaction so concurrently running syncs or UI writes cannot interleave
+     * between the tables and leave a half-updated snapshot. The script carries
+     * every value verbatim, including stored credentials; treat the result as
+     * sensitive.
+     */
+    suspend fun exportBackup(): String = withTransaction(conn) { dumpDatabaseSql(conn) }
+
+    /**
+     * Replaces the whole database with the backup script [sql], then migrates
+     * it to the current schema if the backup came from an older build. The
+     * replacement and migration run in one transaction, so a malformed or
+     * incompatible backup leaves the existing database untouched. A backup
+     * from a newer schema is refused rather than downgraded.
+     */
+    suspend fun restoreBackup(sql: String) {
+        val backup = parseBackupSql(sql)
+        check(backup.schemaVersion <= SCHEMA_VERSION) {
+            "The backup uses schema version ${backup.schemaVersion}, newer than this build's " +
+                "$SCHEMA_VERSION. Install a newer Vesti to restore it."
+        }
+
+        conn.execSQL("PRAGMA foreign_keys = OFF;")
+        try {
+            withTransaction(conn) {
+                dropAllObjects(conn)
+                for (statement in backup.statements) {
+                    conn.execSQL(statement)
+                }
+                conn.execSQL("PRAGMA user_version=${backup.schemaVersion};")
+                migrateLocked(conn)
+            }
+        } finally {
+            conn.execSQL("PRAGMA foreign_keys = ON;")
+        }
+    }
+
+    /**
      * Deletes local entries that no longer exist on the server, along with
      * their links. Only numeric entry IDs are considered: Miniflux uses numeric
      * IDs, while embedded entries use URLs and must never be pruned by a

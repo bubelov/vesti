@@ -110,6 +110,9 @@
     <string name="signing_in">Aanmelden…</string>
     <string name="sign_in">Aanmelden</string>
     <string name="continue_label">Doorgaan</string>
+    <string name="restore_from_backup">Herstellen uit back-up</string>
+    <string name="restoring_backup">Bezig met herstellen…</string>
+    <string name="could_not_restore_backup">Kan back-up niet herstellen</string>
     <string name="embedded_mode_experimental">Ingebouwde modus is experimenteel</string>
     <string name="embedded_mode_warning_body">Je gegevens blijven mogelijk niet behouden bij app-updates. Maak regelmatig een back-up van je feeds door ze als OPML te exporteren.</string>
     <string name="title">Titel</string>
@@ -175,6 +178,9 @@
     <string name="data">Gegevens</string>
     <string name="database">Database</string>
     <string name="database_statistics">Databasestatistieken</string>
+    <string name="export_database">Database exporteren</string>
+    <string name="database_exported">Database geëxporteerd</string>
+    <string name="could_not_export_database">Kan database niet exporteren</string>
     <string name="duration">Duur</string>
     <string name="error">Fout</string>
     <string name="failed">Mislukt</string>

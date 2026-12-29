@@ -110,6 +110,9 @@
     <string name="signing_in">Bejelentkezés…</string>
     <string name="sign_in">Bejelentkezés</string>
     <string name="continue_label">Folytatás</string>
+    <string name="restore_from_backup">Visszaállítás biztonsági másolatból</string>
+    <string name="restoring_backup">Visszaállítás…</string>
+    <string name="could_not_restore_backup">Nem sikerült visszaállítani a biztonsági másolatot</string>
     <string name="embedded_mode_experimental">A beépített mód kísérleti jellegű</string>
     <string name="embedded_mode_warning_body">Előfordulhat, hogy az adatai nem élik túl az alkalmazásfrissítéseket. Rendszeresen készítsen biztonsági mentést a hírfolyamairól OPML formátumban történő exportálással.</string>
     <string name="title">Cím</string>
@@ -175,6 +178,9 @@
     <string name="data">Adatok</string>
     <string name="database">Adatbázis</string>
     <string name="database_statistics">Adatbázis-statisztika</string>
+    <string name="export_database">Adatbázis exportálása</string>
+    <string name="database_exported">Adatbázis exportálva</string>
+    <string name="could_not_export_database">Nem sikerült exportálni az adatbázist</string>
     <string name="duration">Időtartam</string>
     <string name="error">Hiba</string>
     <string name="failed">Sikertelen</string>

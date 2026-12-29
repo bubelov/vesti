@@ -110,6 +110,9 @@
     <string name="signing_in">Se conectează…</string>
     <string name="sign_in">Conectare</string>
     <string name="continue_label">Continuă</string>
+    <string name="restore_from_backup">Restaurează din copie de siguranță</string>
+    <string name="restoring_backup">Se restaurează…</string>
+    <string name="could_not_restore_backup">Nu s-a putut restaura copia de siguranță</string>
     <string name="embedded_mode_experimental">Modul încorporat este experimental</string>
     <string name="embedded_mode_warning_body">Datele tale s-ar putea să nu supraviețuiască actualizărilor aplicației. Fă periodic copii de siguranță ale fluxurilor exportându-le ca OPML.</string>
     <string name="title">Titlu</string>
@@ -175,6 +178,9 @@
     <string name="data">Date</string>
     <string name="database">Bază de date</string>
     <string name="database_statistics">Statistici bază de date</string>
+    <string name="export_database">Exportă baza de date</string>
+    <string name="database_exported">Baza de date a fost exportată</string>
+    <string name="could_not_export_database">Nu s-a putut exporta baza de date</string>
     <string name="duration">Durată</string>
     <string name="error">Eroare</string>
     <string name="failed">Eșuat</string>

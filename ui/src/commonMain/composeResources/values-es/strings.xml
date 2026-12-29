@@ -110,6 +110,9 @@
     <string name="signing_in">Iniciando sesión…</string>
     <string name="sign_in">Iniciar sesión</string>
     <string name="continue_label">Continuar</string>
+    <string name="restore_from_backup">Restaurar desde copia de seguridad</string>
+    <string name="restoring_backup">Restaurando…</string>
+    <string name="could_not_restore_backup">No se pudo restaurar la copia de seguridad</string>
     <string name="embedded_mode_experimental">El modo integrado es experimental</string>
     <string name="embedded_mode_warning_body">Tus datos podrían no sobrevivir a las actualizaciones de la aplicación. Haz copias de seguridad de tus feeds con regularidad exportándolos como OPML.</string>
     <string name="title">Título</string>
@@ -175,6 +178,9 @@
     <string name="data">Datos</string>
     <string name="database">Base de datos</string>
     <string name="database_statistics">Estadísticas de la base de datos</string>
+    <string name="export_database">Exportar base de datos</string>
+    <string name="database_exported">Base de datos exportada</string>
+    <string name="could_not_export_database">No se pudo exportar la base de datos</string>
     <string name="duration">Duración</string>
     <string name="error">Error</string>
     <string name="failed">Fallido</string>

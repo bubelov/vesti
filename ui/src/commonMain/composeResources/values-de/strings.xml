@@ -110,6 +110,9 @@
     <string name="signing_in">Anmeldung läuft…</string>
     <string name="sign_in">Anmelden</string>
     <string name="continue_label">Weiter</string>
+    <string name="restore_from_backup">Aus Sicherung wiederherstellen</string>
+    <string name="restoring_backup">Wird wiederhergestellt…</string>
+    <string name="could_not_restore_backup">Sicherung konnte nicht wiederhergestellt werden</string>
     <string name="embedded_mode_experimental">Der Embedded-Modus ist experimentell</string>
     <string name="embedded_mode_warning_body">Deine Daten überstehen App-Updates möglicherweise nicht. Sichere deine Feeds regelmäßig, indem du sie als OPML exportierst.</string>
     <string name="title">Titel</string>
@@ -175,6 +178,9 @@
     <string name="data">Daten</string>
     <string name="database">Datenbank</string>
     <string name="database_statistics">Datenbankstatistik</string>
+    <string name="export_database">Datenbank exportieren</string>
+    <string name="database_exported">Datenbank exportiert</string>
+    <string name="could_not_export_database">Datenbank konnte nicht exportiert werden</string>
     <string name="duration">Dauer</string>
     <string name="error">Fehler</string>
     <string name="failed">Fehlgeschlagen</string>

@@ -110,6 +110,9 @@
     <string name="signing_in">Přihlašování…</string>
     <string name="sign_in">Přihlásit se</string>
     <string name="continue_label">Pokračovat</string>
+    <string name="restore_from_backup">Obnovit ze zálohy</string>
+    <string name="restoring_backup">Obnovování…</string>
+    <string name="could_not_restore_backup">Zálohu se nepodařilo obnovit</string>
     <string name="embedded_mode_experimental">Vestavěný režim je experimentální</string>
     <string name="embedded_mode_warning_body">Vaše data nemusí přežít aktualizace aplikace. Pravidelně zálohujte své kanály exportem do formátu OPML.</string>
     <string name="title">Název</string>
@@ -175,6 +178,9 @@
     <string name="data">Data</string>
     <string name="database">Databáze</string>
     <string name="database_statistics">Statistiky databáze</string>
+    <string name="export_database">Exportovat databázi</string>
+    <string name="database_exported">Databáze exportována</string>
+    <string name="could_not_export_database">Databázi se nepodařilo exportovat</string>
     <string name="duration">Trvání</string>
     <string name="error">Chyba</string>
     <string name="failed">Selhalo</string>

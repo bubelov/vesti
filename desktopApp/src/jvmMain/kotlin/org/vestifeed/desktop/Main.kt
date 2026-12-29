@@ -222,7 +222,7 @@ private fun startUi(
         // commits as it goes and the kernel drops the instance lock.
         Runtime.getRuntime().halt(0)
     }
-    val platform = remember { DesktopVestiPlatform() }
+    val platform = remember(windowScale) { DesktopVestiPlatform(uiScale = windowScale) }
     // An update has already spawned its replacement, which waits for this
     // process to exit (see DesktopUpdateService).
     platform.exitForUpdate = closeApp

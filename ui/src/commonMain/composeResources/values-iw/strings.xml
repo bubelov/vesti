@@ -110,6 +110,9 @@
     <string name="signing_in">מתחבר…</string>
     <string name="sign_in">התחברות</string>
     <string name="continue_label">המשך</string>
+    <string name="restore_from_backup">שחזור מגיבוי</string>
+    <string name="restoring_backup">משחזר…</string>
+    <string name="could_not_restore_backup">לא ניתן היה לשחזר את הגיבוי</string>
     <string name="embedded_mode_experimental">המצב המובנה הוא ניסיוני</string>
     <string name="embedded_mode_warning_body">ייתכן שהנתונים שלך לא ישרדו עדכוני אפליקציה. גבהו את הפידים שלכם באופן קבוע על ידי ייצואם כ-OPML.</string>
     <string name="title">כותרת</string>
@@ -175,6 +178,9 @@
     <string name="data">נתונים</string>
     <string name="database">מסד נתונים</string>
     <string name="database_statistics">סטטיסטיקות מסד נתונים</string>
+    <string name="export_database">ייצוא מסד הנתונים</string>
+    <string name="database_exported">מסד הנתונים יוצא</string>
+    <string name="could_not_export_database">לא ניתן היה לייצא את מסד הנתונים</string>
     <string name="duration">משך</string>
     <string name="error">שגיאה</string>
     <string name="failed">נכשל</string>

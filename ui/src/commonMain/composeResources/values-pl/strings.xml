@@ -110,6 +110,9 @@
     <string name="signing_in">Logowanie…</string>
     <string name="sign_in">Zaloguj się</string>
     <string name="continue_label">Kontynuuj</string>
+    <string name="restore_from_backup">Przywróć z kopii zapasowej</string>
+    <string name="restoring_backup">Przywracanie…</string>
+    <string name="could_not_restore_backup">Nie udało się przywrócić kopii zapasowej</string>
     <string name="embedded_mode_experimental">Tryb wbudowany jest eksperymentalny</string>
     <string name="embedded_mode_warning_body">Twoje dane mogą nie przetrwać aktualizacji aplikacji. Regularnie twórz kopie zapasowe kanałów, eksportując je jako OPML.</string>
     <string name="title">Tytuł</string>
@@ -175,6 +178,9 @@
     <string name="data">Dane</string>
     <string name="database">Baza danych</string>
     <string name="database_statistics">Statystyki bazy danych</string>
+    <string name="export_database">Eksportuj bazę danych</string>
+    <string name="database_exported">Baza danych wyeksportowana</string>
+    <string name="could_not_export_database">Nie udało się wyeksportować bazy danych</string>
     <string name="duration">Czas trwania</string>
     <string name="error">Błąd</string>
     <string name="failed">Niepowodzenie</string>

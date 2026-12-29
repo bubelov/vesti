@@ -110,6 +110,9 @@
     <string name="signing_in">サインインしています…</string>
     <string name="sign_in">サインイン</string>
     <string name="continue_label">続行</string>
+    <string name="restore_from_backup">バックアップから復元</string>
+    <string name="restoring_backup">復元中…</string>
+    <string name="could_not_restore_backup">バックアップを復元できませんでした</string>
     <string name="embedded_mode_experimental">組み込みモードは試験的です</string>
     <string name="embedded_mode_warning_body">アプリの更新でデータが失われる可能性があります。フィードを OPML としてエクスポートし、定期的にバックアップしてください。</string>
     <string name="title">タイトル</string>
@@ -175,6 +178,9 @@
     <string name="data">データ</string>
     <string name="database">データベース</string>
     <string name="database_statistics">データベース統計</string>
+    <string name="export_database">データベースをエクスポート</string>
+    <string name="database_exported">データベースをエクスポートしました</string>
+    <string name="could_not_export_database">データベースをエクスポートできませんでした</string>
     <string name="duration">所要時間</string>
     <string name="error">エラー</string>
     <string name="failed">失敗</string>

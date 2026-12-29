@@ -110,6 +110,9 @@
     <string name="signing_in">Besig om aan te meld…</string>
     <string name="sign_in">Meld aan</string>
     <string name="continue_label">Gaan voort</string>
+    <string name="restore_from_backup">Herstel van rugsteun</string>
+    <string name="restoring_backup">Besig om te herstel…</string>
+    <string name="could_not_restore_backup">Kon nie rugsteun herstel nie</string>
     <string name="embedded_mode_experimental">Ingebedde modus is eksperimenteel</string>
     <string name="embedded_mode_warning_body">Jou data oorleef dalk nie app-opdaterings nie. Rugsteun gereeld jou feeds deur hulle as OPML uit te voer.</string>
     <string name="title">Titel</string>
@@ -175,6 +178,9 @@
     <string name="data">Data</string>
     <string name="database">Databasis</string>
     <string name="database_statistics">Databasisstatistieke</string>
+    <string name="export_database">Voer databasis uit</string>
+    <string name="database_exported">Databasis uitgevoer</string>
+    <string name="could_not_export_database">Kon nie databasis uitvoer nie</string>
     <string name="duration">Duur</string>
     <string name="error">Fout</string>
     <string name="failed">Misluk</string>

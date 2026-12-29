@@ -3,7 +3,11 @@ package org.vestifeed.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -11,6 +15,9 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.vestifeed.ui.playback.PlaybackSession
@@ -24,6 +31,35 @@ class AndroidVestiPlatform(
     buildTime: Long = 0L,
     private val userAgent: String = "",
 ) : VestiPlatform {
+
+    /**
+     * Registered with the host Activity so the system document picker returns
+     * the chosen destination URI. Null when the platform was constructed with
+     * a non-Activity context (for example a background worker), which simply
+     * cannot show the picker.
+     */
+    private val createDocument: ActivityResultLauncher<String>? =
+        (context as? ComponentActivity)?.registerForActivityResult(
+            ActivityResultContracts.CreateDocument("application/gzip")
+        ) { uri ->
+            val pending = pendingSave
+            pendingSave = null
+            pending?.complete(uri)
+        }
+
+    private var pendingSave: CompletableDeferred<Uri?>? = null
+
+    /** Registered for the backup restore file picker; see [createDocument]. */
+    private val openDocument: ActivityResultLauncher<Array<String>>? =
+        (context as? ComponentActivity)?.registerForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            val pending = pendingOpen
+            pendingOpen = null
+            pending?.complete(uri)
+        }
+
+    private var pendingOpen: CompletableDeferred<Uri?>? = null
 
     /**
      * Enabled for release builds that publish an update manifest. A build
@@ -75,6 +111,75 @@ class AndroidVestiPlatform(
         context.startActivity(
             Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+    }
+
+    override suspend fun saveGzippedTextFile(fileName: String, content: String): SaveFileResult {
+        val launcher = createDocument ?: return SaveFileResult.Failed
+
+        val uri = withContext(Dispatchers.Main) {
+            val pending = CompletableDeferred<Uri?>()
+            pendingSave = pending
+            try {
+                launcher.launch(fileName)
+                pending.await()
+            } finally {
+                if (pendingSave === pending) pendingSave = null
+            }
+        } ?: return SaveFileResult.Cancelled
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val stream = context.contentResolver.openOutputStream(uri)
+                    ?: return@withContext SaveFileResult.Failed
+                stream.use { out ->
+                    GZIPOutputStream(out).use { gzip ->
+                        gzip.write(content.toByteArray(Charsets.UTF_8))
+                    }
+                }
+                SaveFileResult.Saved
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                println("vesti: could not save $fileName: $t")
+                SaveFileResult.Failed
+            }
+        }
+    }
+
+    override suspend fun openBackupFile(): BackupFileResult {
+        val launcher = openDocument ?: return BackupFileResult.Failed(null)
+
+        val uri = withContext(Dispatchers.Main) {
+            val pending = CompletableDeferred<Uri?>()
+            pendingOpen = pending
+            try {
+                // Some document providers report `.sql.gz` as an unknown type
+                // or text/plain, so do not filter by MIME type; the shared
+                // parser validates the contents instead.
+                launcher.launch(arrayOf("*/*"))
+                pending.await()
+            } finally {
+                if (pendingOpen === pending) pendingOpen = null
+            }
+        } ?: return BackupFileResult.Cancelled
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: return@withContext BackupFileResult.Failed(null)
+                val bytes = if (raw.size >= 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) {
+                    GZIPInputStream(ByteArrayInputStream(raw)).use { it.readBytes() }
+                } else {
+                    raw
+                }
+                BackupFileResult.Opened(bytes.toString(Charsets.UTF_8))
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                println("vesti: could not read backup file: $t")
+                BackupFileResult.Failed(t.message)
+            }
+        }
     }
 
     override suspend fun cacheAudio(url: String, onProgress: (Double?) -> Unit): String? =

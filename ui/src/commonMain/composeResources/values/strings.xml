@@ -113,6 +113,9 @@
     <string name="signing_in">Signing in…</string>
     <string name="sign_in">Sign in</string>
     <string name="continue_label">Continue</string>
+    <string name="restore_from_backup">Restore from backup</string>
+    <string name="restoring_backup">Restoring…</string>
+    <string name="could_not_restore_backup">Could not restore backup</string>
     <string name="embedded_mode_experimental">Embedded mode is experimental</string>
     <string name="embedded_mode_warning_body">Your data may not survive app updates. Back up your feeds regularly by exporting them as OPML.</string>
     <string name="title">Title</string>
@@ -176,6 +179,9 @@
     </plurals>
 
     <string name="database_statistics">Database statistics</string>
+    <string name="export_database">Export database</string>
+    <string name="database_exported">Database exported</string>
+    <string name="could_not_export_database">Could not export database</string>
     <string name="data">Data</string>
     <string name="database">Database</string>
     <string name="file">File</string>

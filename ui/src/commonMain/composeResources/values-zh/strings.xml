@@ -110,6 +110,9 @@
     <string name="signing_in">正在登录…</string>
     <string name="sign_in">登录</string>
     <string name="continue_label">继续</string>
+    <string name="restore_from_backup">从备份恢复</string>
+    <string name="restoring_backup">正在恢复…</string>
+    <string name="could_not_restore_backup">无法恢复备份</string>
     <string name="embedded_mode_experimental">内置模式为实验性功能</string>
     <string name="embedded_mode_warning_body">您的数据可能无法在应用更新后保留。请定期将订阅源导出为 OPML 进行备份。</string>
     <string name="title">标题</string>
@@ -175,6 +178,9 @@
     <string name="data">数据</string>
     <string name="database">数据库</string>
     <string name="database_statistics">数据库统计</string>
+    <string name="export_database">导出数据库</string>
+    <string name="database_exported">数据库已导出</string>
+    <string name="could_not_export_database">无法导出数据库</string>
     <string name="duration">耗时</string>
     <string name="error">错误</string>
     <string name="failed">失败</string>

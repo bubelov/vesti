@@ -2,20 +2,37 @@ package org.vestifeed.desktop
 
 import io.github.kdroidfilter.composemediaplayer.audio.AudioPlayer
 import io.github.kdroidfilter.composemediaplayer.audio.isPlaying
+import java.awt.Component
+import java.awt.Container
 import java.awt.Desktop
+import java.awt.Dimension
 import java.awt.Toolkit
+import java.awt.Window
 import java.awt.datatransfer.StringSelection
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import javax.swing.JFileChooser
+import javax.swing.JList
+import javax.swing.JTable
+import javax.swing.SwingUtilities
+import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.system.exitProcess
 import org.vestifeed.desktop.update.DesktopUpdateService
+import org.vestifeed.ui.BackupFileResult
+import org.vestifeed.ui.SaveFileResult
 import org.vestifeed.ui.VestiPlatform
 import org.vestifeed.ui.updates.UpdateService
 
@@ -26,7 +43,14 @@ import org.vestifeed.ui.updates.UpdateService
  * Audio enclosures are played in-process with rodio, so the shared player UI
  * (position, duration, scrubber) behaves as it does on Android.
  */
-class DesktopVestiPlatform : VestiPlatform {
+class DesktopVestiPlatform(
+    /**
+     * The scale Compose renders the app at (the Wayland compositor's scale on
+     * a fractional-scaled Linux session, where AWT stays at 1x). Swing dialog
+     * content has to be scaled by the same factor to match the app.
+     */
+    private val uiScale: Float = 1f,
+) : VestiPlatform {
 
     /**
      * The AppImage's self-update channel, or null outside an AppImage: a
@@ -84,6 +108,74 @@ class DesktopVestiPlatform : VestiPlatform {
             val selection = StringSelection(text)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
         }.onFailure { println("vesti: could not copy to the clipboard: $it") }
+    }
+
+    override suspend fun saveGzippedTextFile(fileName: String, content: String): SaveFileResult {
+        val chosen = suspendCancellableCoroutine<File?> { continuation ->
+            val choose = {
+                val dialog = newFileChooser("Export database")
+                dialog.selectedFile = File(fileName)
+                dialog.scaleSwingContent(uiScale)
+                val approved = dialog.showSaveDialog(activeWindow()) == JFileChooser.APPROVE_OPTION
+                val file = if (approved) dialog.selectedFile else null
+                if (continuation.isActive) continuation.resume(file)
+            }
+            // Always defer to the event loop, even when already on the EDT:
+            // the Compose coroutine dispatcher runs on the EDT, and showing a
+            // modal dialog inside the coroutine's call stack lets the dialog's
+            // nested event loop re-enter Compose's dispatcher while the
+            // coroutine machinery is mid-flight.
+            SwingUtilities.invokeLater(choose)
+        } ?: return SaveFileResult.Cancelled
+
+        return withContext(Dispatchers.IO) {
+            try {
+                FileOutputStream(chosen).use { out ->
+                    GZIPOutputStream(out).use { gzip ->
+                        gzip.write(content.toByteArray(Charsets.UTF_8))
+                    }
+                }
+                SaveFileResult.Saved
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                println("vesti: could not save $fileName: $t")
+                SaveFileResult.Failed
+            }
+        }
+    }
+
+    override suspend fun openBackupFile(): BackupFileResult {
+        val chosen = suspendCancellableCoroutine<File?> { continuation ->
+            val choose = {
+                val dialog = newFileChooser("Restore from backup")
+                dialog.fileSelectionMode = JFileChooser.FILES_ONLY
+                dialog.scaleSwingContent(uiScale)
+                val approved = dialog.showOpenDialog(activeWindow()) == JFileChooser.APPROVE_OPTION
+                val file = if (approved) dialog.selectedFile else null
+                if (continuation.isActive) continuation.resume(file)
+            }
+            // See saveGzippedTextFile: never run a modal dialog inline on the
+            // coroutine's EDT stack.
+            SwingUtilities.invokeLater(choose)
+        } ?: return BackupFileResult.Cancelled
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val raw = chosen.readBytes()
+                val bytes = if (raw.size >= 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) {
+                    GZIPInputStream(ByteArrayInputStream(raw)).use { it.readBytes() }
+                } else {
+                    raw
+                }
+                BackupFileResult.Opened(bytes.toString(Charsets.UTF_8))
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                println("vesti: could not read backup file: $t")
+                BackupFileResult.Failed(t.message)
+            }
+        }
     }
 
     override suspend fun cacheAudio(url: String, onProgress: (Double?) -> Unit): String? =
@@ -149,6 +241,54 @@ class DesktopVestiPlatform : VestiPlatform {
             .onFailure { println("vesti: could not seek the audio player: $it") }
     }
 }
+
+/**
+ * A file chooser sized relative to the main window. Swing's default preferred
+ * size is sized for a small dialog and looks tiny next to the Compose UI,
+ * which also applies the desktop host's Wayland scale on top of AWT's.
+ */
+private fun newFileChooser(title: String): JFileChooser {
+    val chooser = JFileChooser()
+    chooser.dialogTitle = title
+    val parent = activeWindow()
+    val parentWidth = parent?.width ?: 900
+    val parentHeight = parent?.height ?: 650
+    val width = (parentWidth * 0.65f).toInt().coerceIn(680, 1100)
+    val height = (parentHeight * 0.65f).toInt().coerceIn(460, 760)
+    chooser.preferredSize = Dimension(width, height)
+    chooser.minimumSize = Dimension(560, 400)
+    return chooser
+}
+
+/**
+ * Scales the Swing chooser's fonts and row heights to match the Compose UI's
+ * scale. On a Wayland session with fractional scaling AWT reports 1x while
+ * Compose is drawn at the compositor's scale (1.75x on this setup), which
+ * otherwise leaves the file list and controls tiny next to the app.
+ */
+private fun JFileChooser.scaleSwingContent(scale: Float) {
+    if (scale <= 1.01f) return
+    fun scaleComponent(component: Component) {
+        component.font?.let { font ->
+            component.font = font.deriveFont(font.size.toFloat() * scale)
+        }
+        if (component is JList<*>) {
+            val metrics = component.getFontMetrics(component.font)
+            component.fixedCellHeight = metrics.height + (4f * scale).roundToInt()
+        } else if (component is JTable) {
+            component.rowHeight = (component.rowHeight * scale).roundToInt()
+        }
+        if (component is Container) {
+            for (child in component.components) scaleComponent(child)
+        }
+    }
+    scaleComponent(this)
+}
+
+/** The topmost active window, used as the file chooser's parent. */
+private fun activeWindow(): Window? =
+    Window.getWindows().firstOrNull { it.isActive && it.isShowing }
+        ?: Window.getWindows().firstOrNull { it.isShowing }
 
 /** A stable cache file name for [url], keeping the audio extension. */
 private fun audioFileName(url: String): String {

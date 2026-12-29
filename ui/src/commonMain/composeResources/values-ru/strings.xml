@@ -110,6 +110,9 @@
     <string name="signing_in">Вход…</string>
     <string name="sign_in">Войти</string>
     <string name="continue_label">Продолжить</string>
+    <string name="restore_from_backup">Восстановить из резервной копии</string>
+    <string name="restoring_backup">Восстановление…</string>
+    <string name="could_not_restore_backup">Не удалось восстановить резервную копию</string>
     <string name="embedded_mode_experimental">Встроенный режим экспериментальный</string>
     <string name="embedded_mode_warning_body">Ваши данные могут не сохраниться при обновлении приложения. Регулярно создавайте резервные копии лент, экспортируя их в OPML.</string>
     <string name="title">Заголовок</string>
@@ -175,6 +178,9 @@
     <string name="data">Данные</string>
     <string name="database">База данных</string>
     <string name="database_statistics">Статистика базы данных</string>
+    <string name="export_database">Экспортировать базу данных</string>
+    <string name="database_exported">База данных экспортирована</string>
+    <string name="could_not_export_database">Не удалось экспортировать базу данных</string>
     <string name="duration">Длительность</string>
     <string name="error">Ошибка</string>
     <string name="failed">Не удалось</string>

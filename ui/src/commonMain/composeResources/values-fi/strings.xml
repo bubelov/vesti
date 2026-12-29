@@ -110,6 +110,9 @@
     <string name="signing_in">Kirjaudutaan sisään…</string>
     <string name="sign_in">Kirjaudu sisään</string>
     <string name="continue_label">Jatka</string>
+    <string name="restore_from_backup">Palauta varmuuskopiosta</string>
+    <string name="restoring_backup">Palautetaan…</string>
+    <string name="could_not_restore_backup">Varmuuskopion palautus epäonnistui</string>
     <string name="embedded_mode_experimental">Sisäänrakennettu tila on kokeellinen</string>
     <string name="embedded_mode_warning_body">Tietosi eivät välttämättä säily sovelluspäivitysten yli. Varmuuskopioi syötteesi säännöllisesti viemällä ne OPML-muodossa.</string>
     <string name="title">Otsikko</string>
@@ -175,6 +178,9 @@
     <string name="data">Tiedot</string>
     <string name="database">Tietokanta</string>
     <string name="database_statistics">Tietokannan tilastot</string>
+    <string name="export_database">Vie tietokanta</string>
+    <string name="database_exported">Tietokanta viety</string>
+    <string name="could_not_export_database">Tietokannan vienti epäonnistui</string>
     <string name="duration">Kesto</string>
     <string name="error">Virhe</string>
     <string name="failed">Epäonnistui</string>

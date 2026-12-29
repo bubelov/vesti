@@ -110,6 +110,9 @@
     <string name="signing_in">로그인 중…</string>
     <string name="sign_in">로그인</string>
     <string name="continue_label">계속</string>
+    <string name="restore_from_backup">백업에서 복원</string>
+    <string name="restoring_backup">복원 중…</string>
+    <string name="could_not_restore_backup">백업을 복원하지 못했습니다</string>
     <string name="embedded_mode_experimental">내장 모드는 실험적입니다</string>
     <string name="embedded_mode_warning_body">앱 업데이트 시 데이터가 유지되지 않을 수 있습니다. 피드를 OPML로 내보내 정기적으로 백업하세요.</string>
     <string name="title">제목</string>
@@ -175,6 +178,9 @@
     <string name="data">데이터</string>
     <string name="database">데이터베이스</string>
     <string name="database_statistics">데이터베이스 통계</string>
+    <string name="export_database">데이터베이스 내보내기</string>
+    <string name="database_exported">데이터베이스를 내보냈습니다</string>
+    <string name="could_not_export_database">데이터베이스를 내보내지 못했습니다</string>
     <string name="duration">소요 시간</string>
     <string name="error">오류</string>
     <string name="failed">실패</string>

@@ -110,6 +110,9 @@
     <string name="signing_in">Logger inn…</string>
     <string name="sign_in">Logg inn</string>
     <string name="continue_label">Fortsett</string>
+    <string name="restore_from_backup">Gjenopprett fra sikkerhetskopi</string>
+    <string name="restoring_backup">Gjenoppretter…</string>
+    <string name="could_not_restore_backup">Kunne ikke gjenopprette sikkerhetskopi</string>
     <string name="embedded_mode_experimental">Innebygd modus er eksperimentell</string>
     <string name="embedded_mode_warning_body">Dataene dine overlever kanskje ikke appoppdateringer. Sikkerhetskopier feedene dine jevnlig ved å eksportere dem som OPML.</string>
     <string name="title">Tittel</string>
@@ -175,6 +178,9 @@
     <string name="data">Data</string>
     <string name="database">Database</string>
     <string name="database_statistics">Databasestatistikk</string>
+    <string name="export_database">Eksporter database</string>
+    <string name="database_exported">Database eksportert</string>
+    <string name="could_not_export_database">Kunne ikke eksportere database</string>
     <string name="duration">Varighet</string>
     <string name="error">Feil</string>
     <string name="failed">Mislyktes</string>

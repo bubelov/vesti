@@ -110,6 +110,9 @@
     <string name="signing_in">Вхід…</string>
     <string name="sign_in">Увійти</string>
     <string name="continue_label">Продовжити</string>
+    <string name="restore_from_backup">Відновити з резервної копії</string>
+    <string name="restoring_backup">Відновлення…</string>
+    <string name="could_not_restore_backup">Не вдалося відновити резервну копію</string>
     <string name="embedded_mode_experimental">Вбудований режим є експериментальним</string>
     <string name="embedded_mode_warning_body">Ваші дані можуть не зберегтися після оновлень застосунку. Регулярно створюйте резервні копії стрічок, експортуючи їх як OPML.</string>
     <string name="title">Назва</string>
@@ -175,6 +178,9 @@
     <string name="data">Дані</string>
     <string name="database">База даних</string>
     <string name="database_statistics">Статистика бази даних</string>
+    <string name="export_database">Експортувати базу даних</string>
+    <string name="database_exported">Базу даних експортовано</string>
+    <string name="could_not_export_database">Не вдалося експортувати базу даних</string>
     <string name="duration">Тривалість</string>
     <string name="error">Помилка</string>
     <string name="failed">Не вдалося</string>

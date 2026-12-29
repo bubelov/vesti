@@ -110,6 +110,9 @@
     <string name="signing_in">جارٍ تسجيل الدخول…</string>
     <string name="sign_in">تسجيل الدخول</string>
     <string name="continue_label">متابعة</string>
+    <string name="restore_from_backup">الاستعادة من نسخة احتياطية</string>
+    <string name="restoring_backup">جارٍ الاستعادة…</string>
+    <string name="could_not_restore_backup">تعذر استعادة النسخة الاحتياطية</string>
     <string name="embedded_mode_experimental">الوضع المدمج تجريبي</string>
     <string name="embedded_mode_warning_body">قد لا تنجو بياناتك من تحديثات التطبيق. احتفظ بنسخة احتياطية من خلاصاتك بانتظام عبر تصديرها بصيغة OPML.</string>
     <string name="title">العنوان</string>
@@ -175,6 +178,9 @@
     <string name="data">البيانات</string>
     <string name="database">قاعدة البيانات</string>
     <string name="database_statistics">إحصاءات قاعدة البيانات</string>
+    <string name="export_database">تصدير قاعدة البيانات</string>
+    <string name="database_exported">تم تصدير قاعدة البيانات</string>
+    <string name="could_not_export_database">تعذر تصدير قاعدة البيانات</string>
     <string name="duration">المدة</string>
     <string name="error">خطأ</string>
     <string name="failed">فشل</string>

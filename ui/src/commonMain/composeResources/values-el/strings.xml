@@ -110,6 +110,9 @@
     <string name="signing_in">Γίνεται σύνδεση…</string>
     <string name="sign_in">Σύνδεση</string>
     <string name="continue_label">Συνέχεια</string>
+    <string name="restore_from_backup">Επαναφορά από αντίγραφο ασφαλείας</string>
+    <string name="restoring_backup">Επαναφορά…</string>
+    <string name="could_not_restore_backup">Δεν ήταν δυνατή η επαναφορά του αντιγράφου ασφαλείας</string>
     <string name="embedded_mode_experimental">Η ενσωματωμένη λειτουργία είναι πειραματική</string>
     <string name="embedded_mode_warning_body">Τα δεδομένα σας ενδέχεται να μην επιβιώσουν από ενημερώσεις της εφαρμογής. Δημιουργείτε τακτικά αντίγραφα ασφαλείας εξάγοντάς τις ροές σας ως OPML.</string>
     <string name="title">Τίτλος</string>
@@ -175,6 +178,9 @@
     <string name="data">Δεδομένα</string>
     <string name="database">Βάση δεδομένων</string>
     <string name="database_statistics">Στατιστικά βάσης δεδομένων</string>
+    <string name="export_database">Εξαγωγή βάσης δεδομένων</string>
+    <string name="database_exported">Η βάση δεδομένων εξήχθη</string>
+    <string name="could_not_export_database">Δεν ήταν δυνατή η εξαγωγή της βάσης δεδομένων</string>
     <string name="duration">Διάρκεια</string>
     <string name="error">Σφάλμα</string>
     <string name="failed">Απέτυχε</string>

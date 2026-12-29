@@ -78,6 +78,7 @@ import org.vestifeed.ui.resources.deepseek_api_key
 import org.vestifeed.ui.resources.deepseek_api_key_description
 import org.vestifeed.ui.resources.deepseek_api_key_hint
 import org.vestifeed.ui.resources.entry_layout
+import org.vestifeed.ui.resources.export_database
 import org.vestifeed.ui.resources.fetch_news_in_background
 import org.vestifeed.ui.resources.fetch_news_on_startup
 import org.vestifeed.ui.resources.hide_api_key
@@ -257,6 +258,13 @@ fun SettingsScreen(state: AppState) {
                     label = stringResource(Res.string.database_statistics),
                     onClick = { state.navigate(Screen.DbStats) },
                 )
+                SettingDivider()
+                SettingAction(
+                    glyph = MaterialSymbols.Download,
+                    label = stringResource(Res.string.export_database),
+                    supportingText = state.databaseExportMessage,
+                    busy = state.exportingDatabase,
+                ) { state.exportDatabase() }
             }
 
             // Only hosts that can install their own updates (Android releases)

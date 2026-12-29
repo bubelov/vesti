@@ -110,6 +110,9 @@
     <string name="signing_in">S'està iniciant la sessió…</string>
     <string name="sign_in">Inicia la sessió</string>
     <string name="continue_label">Continua</string>
+    <string name="restore_from_backup">Restaura des d'una còpia de seguretat</string>
+    <string name="restoring_backup">S'està restaurant…</string>
+    <string name="could_not_restore_backup">No s'ha pogut restaurar la còpia de seguretat</string>
     <string name="embedded_mode_experimental">El mode integrat és experimental</string>
     <string name="embedded_mode_warning_body">És possible que les teves dades no sobrevisquin a les actualitzacions de l'aplicació. Fes còpies de seguretat de les teves fonts regularment exportant-les com a OPML.</string>
     <string name="title">Títol</string>
@@ -175,6 +178,9 @@
     <string name="data">Dades</string>
     <string name="database">Base de dades</string>
     <string name="database_statistics">Estadístiques de la base de dades</string>
+    <string name="export_database">Exporta la base de dades</string>
+    <string name="database_exported">Base de dades exportada</string>
+    <string name="could_not_export_database">No s'ha pogut exportar la base de dades</string>
     <string name="duration">Durada</string>
     <string name="error">Error</string>
     <string name="failed">Ha fallat</string>

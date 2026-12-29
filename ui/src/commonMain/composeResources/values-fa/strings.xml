@@ -110,6 +110,9 @@
     <string name="signing_in">در حال ورود…</string>
     <string name="sign_in">ورود</string>
     <string name="continue_label">ادامه</string>
+    <string name="restore_from_backup">بازیابی از پشتیبان</string>
+    <string name="restoring_backup">در حال بازیابی…</string>
+    <string name="could_not_restore_backup">امکان بازیابی از پشتیبان وجود نداشت</string>
     <string name="embedded_mode_experimental">حالت درون‌ساخت آزمایشی است</string>
     <string name="embedded_mode_warning_body">ممکن است داده‌های شما پس از به‌روزرسانی‌های برنامه باقی نماند. به‌طور منظم با برون‌ریزی خوراک‌ها به‌صورت OPML از آن‌ها نسخه پشتیبان بگیرید.</string>
     <string name="title">عنوان</string>
@@ -175,6 +178,9 @@
     <string name="data">داده‌ها</string>
     <string name="database">پایگاه داده</string>
     <string name="database_statistics">آمار پایگاه داده</string>
+    <string name="export_database">خروجی گرفتن از پایگاه داده</string>
+    <string name="database_exported">پایگاه داده خروجی گرفته شد</string>
+    <string name="could_not_export_database">امکان خروجی گرفتن از پایگاه داده وجود نداشت</string>
     <string name="duration">مدت</string>
     <string name="error">خطا</string>
     <string name="failed">ناموفق</string>

@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -90,6 +91,8 @@ import org.vestifeed.ui.resources.enter_miniflux_server_url
 import org.vestifeed.ui.resources.hide_password
 import org.vestifeed.ui.resources.miniflux
 import org.vestifeed.ui.resources.miniflux_url
+import org.vestifeed.ui.resources.restore_from_backup
+import org.vestifeed.ui.resources.restoring_backup
 import org.vestifeed.ui.resources.server_url_hint
 import org.vestifeed.ui.resources.show_password
 import org.vestifeed.ui.resources.sign_in
@@ -294,6 +297,7 @@ private fun AuthForm(
     fun clearErrors() {
         form.showValidation = false
         form.serverError = null
+        state.restoreError = null
     }
 
     // Field edits clear previous errors. Dropping the first emission keeps a
@@ -310,7 +314,7 @@ private fun AuthForm(
     }
 
     fun submit() {
-        if (form.busy) return
+        if (form.busy || state.restoringBackup) return
         when {
             missingUrl || missingToken -> {
                 form.showValidation = true
@@ -319,6 +323,7 @@ private fun AuthForm(
             else -> {
                 form.busy = true
                 form.serverError = null
+                state.restoreError = null
                 // The reader is acting on the eviction notice; drop it so a
                 // stale reason cannot outlive the next attempt.
                 state.authNotice = null
@@ -511,7 +516,7 @@ private fun AuthForm(
 
         Spacer(Modifier.height(28.dp))
         Button(
-            enabled = !form.busy,
+            enabled = !form.busy && !state.restoringBackup,
             onClick = { submit() },
             modifier = Modifier
                 .fillMaxWidth()
@@ -534,7 +539,40 @@ private fun AuthForm(
             )
         }
 
-        form.serverError?.let { error ->
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            enabled = !form.busy && !state.restoringBackup,
+            onClick = {
+                form.serverError = null
+                state.authNotice = null
+                state.restoreBackup()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (state.restoringBackup) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = LocalContentColor.current,
+                )
+                Spacer(Modifier.width(12.dp))
+            } else {
+                MaterialSymbol(MaterialSymbols.Upload, contentDescription = null, size = 18.sp)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                stringResource(
+                    if (state.restoringBackup) {
+                        Res.string.restoring_backup
+                    } else {
+                        Res.string.restore_from_backup
+                    },
+                ),
+            )
+        }
+
+        val error = form.serverError ?: state.restoreError
+        error?.let {
             Spacer(Modifier.height(16.dp))
             Surface(
                 color = MaterialTheme.colorScheme.errorContainer,
@@ -543,7 +581,7 @@ private fun AuthForm(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = error,
+                    text = it,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(12.dp),
                 )
@@ -554,7 +592,7 @@ private fun AuthForm(
         // the server stopped accepting. Hidden once the form has its own error
         // so a failed retry is the more prominent message.
         val notice = state.authNotice
-        if (notice != null && form.serverError == null) {
+        if (notice != null && error == null) {
             Spacer(Modifier.height(16.dp))
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,

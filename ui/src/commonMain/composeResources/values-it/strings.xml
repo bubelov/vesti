@@ -110,6 +110,9 @@
     <string name="signing_in">Accesso in corso…</string>
     <string name="sign_in">Accedi</string>
     <string name="continue_label">Continua</string>
+    <string name="restore_from_backup">Ripristina da backup</string>
+    <string name="restoring_backup">Ripristino…</string>
+    <string name="could_not_restore_backup">Impossibile ripristinare il backup</string>
     <string name="embedded_mode_experimental">La modalità integrata è sperimentale</string>
     <string name="embedded_mode_warning_body">I tuoi dati potrebbero non sopravvivere agli aggiornamenti dell'app. Esegui regolarmente il backup delle tue fonti esportandole in formato OPML.</string>
     <string name="title">Titolo</string>
@@ -175,6 +178,9 @@
     <string name="data">Dati</string>
     <string name="database">Database</string>
     <string name="database_statistics">Statistiche del database</string>
+    <string name="export_database">Esporta database</string>
+    <string name="database_exported">Database esportato</string>
+    <string name="could_not_export_database">Impossibile esportare il database</string>
     <string name="duration">Durata</string>
     <string name="error">Errore</string>
     <string name="failed">Non riuscito</string>
