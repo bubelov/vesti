@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +76,7 @@ import org.vestifeed.parser.AtomLinkRel
 import org.vestifeed.ui.AppState
 import org.vestifeed.ui.EntriesList
 import org.vestifeed.ui.Screen
+import org.vestifeed.ui.TestTags
 import org.vestifeed.ui.icons.MaterialSymbol
 import org.vestifeed.ui.icons.MaterialSymbols
 import org.vestifeed.ui.resources.Res
@@ -341,7 +343,7 @@ fun FeedsScreen(state: AppState) {
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f).testTag(TestTags.FEED_LIST),
                     contentPadding = PaddingValues(horizontal = sidePadding),
                 ) {
                     itemsIndexed(feeds, key = { _, feed -> feed.id }) { index, feed ->

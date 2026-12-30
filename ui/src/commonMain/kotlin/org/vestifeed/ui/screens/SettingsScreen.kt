@@ -51,6 +51,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +62,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.vestifeed.db.table.ConfTable
 import org.vestifeed.ui.AppState
 import org.vestifeed.ui.Screen
+import org.vestifeed.ui.TestTags
 import org.vestifeed.ui.i18n.SupportedLanguages
 import org.vestifeed.ui.icons.MaterialSymbol
 import org.vestifeed.ui.icons.MaterialSymbols
@@ -122,6 +124,7 @@ fun SettingsScreen(state: AppState) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag(TestTags.SETTINGS_SCREEN)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = sidePadding)
                 .padding(16.dp),

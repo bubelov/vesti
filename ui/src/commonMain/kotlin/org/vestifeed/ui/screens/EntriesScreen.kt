@@ -72,6 +72,7 @@ import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -94,6 +95,7 @@ import org.vestifeed.ui.AppState
 import org.vestifeed.ui.EntriesList
 import org.vestifeed.ui.RetryingAsyncImage
 import org.vestifeed.ui.Screen
+import org.vestifeed.ui.TestTags
 import org.vestifeed.ui.entries.EntryRow
 import org.vestifeed.ui.entries.emptyMessage
 import org.vestifeed.ui.entries.entrySubtitle
@@ -438,7 +440,7 @@ internal fun EntriesScreen(
         onDispose { shortcuts.clear() }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().testTag(TestTags.ENTRIES_SCREEN)) {
         lastError?.let {
             Text(
                 text = stringResource(Res.string.sync_failed, it),
@@ -503,7 +505,7 @@ internal fun EntriesScreen(
                     entriesView == ConfTable.EntriesView.Cards -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = GridMinCellWidth),
                         state = gridState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().testTag(TestTags.ENTRY_LIST),
                         contentPadding = PaddingValues(
                             start = gridSidePadding,
                             end = gridSidePadding,
@@ -536,6 +538,7 @@ internal fun EntriesScreen(
                                     onMarkRead = { onEntryMarkRead(row) },
                                     showActions = !swipesEnabled,
                                     showMarkRead = screen.list !is EntriesList.Bookmarked,
+                                    modifier = Modifier.testTag(TestTags.entry(row.id)),
                                 )
                             }
                         }
@@ -543,7 +546,7 @@ internal fun EntriesScreen(
 
                     else -> LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().testTag(TestTags.ENTRY_LIST),
                         contentPadding = PaddingValues(
                             start = listSidePadding,
                             end = listSidePadding,
@@ -575,6 +578,7 @@ internal fun EntriesScreen(
                                     onMarkRead = { onEntryMarkRead(row) },
                                     showActions = !swipesEnabled,
                                     showMarkRead = screen.list !is EntriesList.Bookmarked,
+                                    modifier = Modifier.testTag(TestTags.entry(row.id)),
                                 )
                             }
                         }
@@ -982,6 +986,7 @@ private fun EntryListCard(
     onMarkRead: () -> Unit,
     showActions: Boolean,
     showMarkRead: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val hasImage = row.showImage && row.imageUrl.isNotBlank()
     // Strip first: an image-only or empty HTML summary is non-blank as markup
@@ -995,7 +1000,7 @@ private fun EntryListCard(
     }
 
     OutlinedCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1090,6 +1095,7 @@ private fun EntryGridCard(
     onMarkRead: () -> Unit,
     showActions: Boolean,
     showMarkRead: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val hasImage = row.showImage && row.imageUrl.isNotBlank()
     // Strip first: an image-only or empty HTML summary is non-blank as markup
@@ -1103,7 +1109,7 @@ private fun EntryGridCard(
     }
 
     OutlinedCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

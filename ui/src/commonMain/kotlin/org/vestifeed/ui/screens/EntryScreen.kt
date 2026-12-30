@@ -47,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -62,6 +63,7 @@ import org.vestifeed.parser.AtomLinkRel
 import org.vestifeed.platform.proxiedUrl
 import org.vestifeed.ui.AppState
 import org.vestifeed.ui.RetryingAsyncImage
+import org.vestifeed.ui.TestTags
 import org.vestifeed.ui.i18n.formatLocalizedDate
 import org.vestifeed.ui.icons.MaterialSymbol
 import org.vestifeed.ui.icons.MaterialSymbols
@@ -271,7 +273,7 @@ internal fun EntryScreen(
         scrollState.animateScrollTo(target.toInt().coerceIn(0, scrollState.maxValue))
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().testTag(TestTags.ENTRY_READER)) {
         if (state.entrySearchVisible) {
             // Centred to the same measure as the prose it searches.
             Box(
@@ -311,7 +313,11 @@ internal fun EntryScreen(
                             .onGloballyPositioned { containerTop = it.positionInRoot().y }
                             .padding(horizontal = 24.dp, vertical = 24.dp),
                     ) {
-                        Text(current.title, style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            current.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.testTag(TestTags.ENTRY_TITLE),
+                        )
                         Spacer(Modifier.height(6.dp))
 
                         val meta = metaLine(
@@ -493,7 +499,7 @@ private fun EntrySearchBar(
             state = queryState,
             placeholder = { Text(stringResource(Res.string.find_in_page)) },
             lineLimits = TextFieldLineLimits.SingleLine,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).testTag(TestTags.ENTRY_FIND_FIELD),
         )
         Text(
             text = stringResource(Res.string.find_match_n_of_n, currentMatch, matchCount),

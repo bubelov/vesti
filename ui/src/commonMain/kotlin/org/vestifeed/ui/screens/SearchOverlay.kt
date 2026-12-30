@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 import org.vestifeed.ui.AppState
+import org.vestifeed.ui.TestTags
 import org.vestifeed.ui.entries.EntryRow
 import org.vestifeed.ui.entries.entrySubtitle
 import org.vestifeed.ui.entries.toRow
@@ -128,6 +130,7 @@ internal fun SearchOverlay(
 
     ExpandedFullScreenSearchBar(
         state = searchBarState,
+        modifier = Modifier.testTag(TestTags.SEARCH_OVERLAY),
         inputField = {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
@@ -136,7 +139,7 @@ internal fun SearchOverlay(
                 // the keyboard away. Focus stays in the field, so a hardware
                 // keyboard can keep refining the query.
                 onSearch = { keyboard?.hide() },
-                modifier = Modifier.focusRequester(inputFocus),
+                modifier = Modifier.focusRequester(inputFocus).testTag(TestTags.SEARCH_FIELD),
                 placeholder = {
                     Text(
                         text = stringResource(Res.string.search),
@@ -221,7 +224,7 @@ private fun SearchResults(
                 // a thin indicator rather than replacing the list with a spinner.
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag(TestTags.SEARCH_RESULTS),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -269,7 +272,7 @@ private fun SearchResult(
 
     OutlinedCard(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag(TestTags.searchResult(row.id)),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(

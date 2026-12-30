@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -221,10 +222,10 @@ private fun MainScaffold(state: AppState, screen: Screen) {
         active = listShortcutsActive || readerShortcutsActive,
         focusKey = screen,
         shortcuts = if (screen is Screen.EntryDetail) readerShortcuts else shortcuts,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag(TestTags.APP_ROOT),
     ) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag(TestTags.MAIN_SCAFFOLD),
             topBar = { AppTopBar(state, screen, onSearch = { searchOpen = true }) },
             // The bar switches between the root tabs; a pushed screen (an entry, a
             // feed's settings) is a detour under the back arrow, and giving it the
@@ -240,7 +241,10 @@ private fun MainScaffold(state: AppState, screen: Screen) {
             floatingActionButton = {
                 // Following a new feed is the Feeds screen's primary action.
                 if (screen is Screen.Feeds) {
-                    FloatingActionButton(onClick = { state.addFeedDialogVisible = true }) {
+                    FloatingActionButton(
+                        onClick = { state.addFeedDialogVisible = true },
+                        modifier = Modifier.testTag(TestTags.ADD_FEED_BUTTON),
+                    ) {
                         MaterialSymbol(MaterialSymbols.Add, contentDescription = stringResource(Res.string.add_feed))
                     }
                 }
@@ -366,6 +370,7 @@ private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
     }
 
     TopAppBar(
+        modifier = Modifier.testTag(TestTags.TOP_BAR),
         title = {
             Column {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -382,7 +387,10 @@ private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
         },
         navigationIcon = {
             if (state.canGoBack()) {
-                IconButton(onClick = { state.pop() }) {
+                IconButton(
+                    onClick = { state.pop() },
+                    modifier = Modifier.testTag(TestTags.BACK_BUTTON),
+                ) {
                     MaterialSymbol(
                         MaterialSymbols.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
@@ -411,7 +419,10 @@ private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
                 )
             }
             if (screen is Screen.EntryDetail) {
-                IconButton(onClick = { state.toggleEntryBookmark(screen.entryId) }) {
+                IconButton(
+                    onClick = { state.toggleEntryBookmark(screen.entryId) },
+                    modifier = Modifier.testTag(TestTags.BOOKMARK_BUTTON),
+                ) {
                     MaterialSymbol(
                         glyph = MaterialSymbols.Bookmark,
                         filled = state.entryBookmarked,
@@ -428,7 +439,10 @@ private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
                 // global entry list. Once the find bar is open it carries its
                 // own close button, so hide this one to avoid duplicating it.
                 if (!state.entrySearchVisible) {
-                    IconButton(onClick = { state.entrySearchVisible = true }) {
+                    IconButton(
+                        onClick = { state.entrySearchVisible = true },
+                        modifier = Modifier.testTag(TestTags.ENTRY_FIND_BUTTON),
+                    ) {
                         MaterialSymbol(
                             MaterialSymbols.Search,
                             contentDescription = stringResource(Res.string.search_entry),
@@ -436,7 +450,10 @@ private fun AppTopBar(state: AppState, screen: Screen, onSearch: () -> Unit) {
                     }
                 }
             } else if (screen.showsGlobalSearch()) {
-                IconButton(onClick = onSearch) {
+                IconButton(
+                    onClick = onSearch,
+                    modifier = Modifier.testTag(TestTags.SEARCH_BUTTON),
+                ) {
                     MaterialSymbol(MaterialSymbols.Search, contentDescription = stringResource(Res.string.search))
                 }
             }
@@ -585,7 +602,7 @@ internal fun SyncAction(
 ) {
     IconButton(
         onClick = { if (!running) onClick() },
-        modifier = modifier,
+        modifier = modifier.testTag(TestTags.SYNC_BUTTON),
     ) {
         if (running) {
             CircularProgressIndicator(
@@ -600,13 +617,14 @@ internal fun SyncAction(
 
 @Composable
 private fun BottomBar(state: AppState, screen: Screen) {
-    NavigationBar {
+    NavigationBar(Modifier.testTag(TestTags.BOTTOM_BAR)) {
         NavigationBarItem(
             selected = screen is Screen.Entries && screen.list !is EntriesList.Bookmarked,
             onClick = { state.navigateRoot(Screen.Entries(EntriesList.Unread)) },
             icon = { MaterialSymbol(MaterialSymbols.Newspaper, contentDescription = null) },
             label = { Text(stringResource(Res.string.unread)) },
             colors = vestiNavItemColors,
+            modifier = Modifier.testTag(TestTags.navTab("unread")),
         )
         NavigationBarItem(
             selected = screen is Screen.Entries && screen.list is EntriesList.Bookmarked,
@@ -614,6 +632,7 @@ private fun BottomBar(state: AppState, screen: Screen) {
             icon = { MaterialSymbol(MaterialSymbols.Bookmark, contentDescription = null) },
             label = { Text(stringResource(Res.string.saved)) },
             colors = vestiNavItemColors,
+            modifier = Modifier.testTag(TestTags.navTab("saved")),
         )
         NavigationBarItem(
             selected = screen is Screen.Feeds ||
@@ -623,6 +642,7 @@ private fun BottomBar(state: AppState, screen: Screen) {
             icon = { MaterialSymbol(MaterialSymbols.RssFeed, contentDescription = null) },
             label = { Text(stringResource(Res.string.feeds)) },
             colors = vestiNavItemColors,
+            modifier = Modifier.testTag(TestTags.navTab("feeds")),
         )
         // The Tags and Podcasts tabs are opt-in, so they appear as soon as their
         // setting flips (the bar reads conf, which is Compose state).
@@ -633,6 +653,7 @@ private fun BottomBar(state: AppState, screen: Screen) {
                 icon = { MaterialSymbol(MaterialSymbols.Label, contentDescription = null) },
                 label = { Text(stringResource(Res.string.tags)) },
                 colors = vestiNavItemColors,
+                modifier = Modifier.testTag(TestTags.navTab("tags")),
             )
         }
         // The Podcasts tab is on by default but only shown when a feed actually
@@ -644,6 +665,7 @@ private fun BottomBar(state: AppState, screen: Screen) {
                 icon = { MaterialSymbol(MaterialSymbols.Podcasts, contentDescription = null) },
                 label = { Text(stringResource(Res.string.podcasts)) },
                 colors = vestiNavItemColors,
+                modifier = Modifier.testTag(TestTags.navTab("podcasts")),
             )
         }
         NavigationBarItem(
@@ -652,6 +674,7 @@ private fun BottomBar(state: AppState, screen: Screen) {
             icon = { MaterialSymbol(MaterialSymbols.Settings, contentDescription = null) },
             label = { Text(stringResource(Res.string.settings)) },
             colors = vestiNavItemColors,
+            modifier = Modifier.testTag(TestTags.navTab("settings")),
         )
     }
 }

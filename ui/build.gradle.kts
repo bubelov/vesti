@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.gradle.api.tasks.testing.Test
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -80,6 +81,17 @@ compose.resources {
     // The generated accessors (Res.font.…) are only used inside :ui.
     publicResClass = false
     packageOfResClass = "org.vestifeed.ui.resources"
+}
+
+// `-Pvesti.screenshots` makes the UI tests also write screenshots under
+// build/ui-screens; failure screenshots and semantics dumps always go to
+// build/ui-test-failures. The test helper reads these paths (see VestiUiTest.kt).
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("vesti.screenshots").orNull?.let {
+        systemProperty("vesti.screenshots", if (it == "1" || it.isEmpty()) "1" else it)
+    }
+    systemProperty("vesti.screenshot.dir", layout.buildDirectory.dir("ui-screens").get().asFile.absolutePath)
+    systemProperty("vesti.failure.dir", layout.buildDirectory.dir("ui-test-failures").get().asFile.absolutePath)
 }
 
 compose {
